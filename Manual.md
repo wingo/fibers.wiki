@@ -13,8 +13,8 @@ Next: <a href="#Introduction" accesskey="n" rel="next">Introduction</a>, Up: <a 
 <h1 class="top">Fibers</h1>
 
 
-<p>This manual is for Fibers (version 0.3.0, updated
-12 October 2016)
+<p>This manual is for Fibers (version 0.4.0, updated
+16 December 2016)
 </p>
 <p>Copyright 2016 Andy Wingo
 </p>
@@ -32,7 +32,9 @@ Invariant Sections, no Front-Cover Texts, and no Back-Cover Texts.
 </td></tr>
 <tr><td align="left" valign="top">&bull; <a href="#Pitfalls" accesskey="3">Pitfalls</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Stay on the happy path.
 </td></tr>
-<tr><td align="left" valign="top">&bull; <a href="#Status" accesskey="4">Status</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Fibers is a work in progress.
+<tr><td align="left" valign="top">&bull; <a href="#Examples" accesskey="4">Examples</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Starting points for a hack.
+</td></tr>
+<tr><td align="left" valign="top">&bull; <a href="#Status" accesskey="5">Status</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Fibers is a work in progress.
 </td></tr>
 </table>
 
@@ -316,9 +318,9 @@ to an <code>epoll</code> set.  In either case, the scheduler remembers which
 fibers are waiting and for what, so that the user can inspect the
 state of their system.
 </p>
-<p>If no scheduler has been installed in the current thread, the fiber
-will... well, we don&rsquo;t know yet!  Either it blocks its thread, or it
-aborts.  We don&rsquo;t know.
+<p>Currently in Fibers there is no ambient scheduler running; an error is
+signalled if a user calls <code>spawn-fiber</code> while not inside a
+<code>run-fibers</code> invocation. 
 </p>
 <p>On the Scheme level, a fiber is a delimited continuation.  When a
 scheduler runs a fiber, it does so within a prompt; when the fiber
@@ -348,13 +350,14 @@ backpressure support than Erlang, blocking when no receiver is
 available to handle a message instead of letting the sender keep
 sending many messages.
 </p>
-<p>On the other hand, currently fibers are not preemptively scheduled.  A
-fiber will only suspend when it would block on channel receive or
-send, or on read or write on a port.  This would be an OK point in the
-design space if only one kernel thread could be running fibers at
-once, as in Node.js.  However given that this is not the case, Fibers
-does not have many of the concurrency invariants that such systems
-enjoy, so perhaps we should support preemption in the future.
+<p>On the other hand, currently fibers default to not being preemptively
+scheduled.  A fiber will only suspend when it would block on channel
+receive or send, or on read or write on a port.  This would be an OK
+point in the design space if only one kernel thread could be running
+fibers at once, as in Node.js.  However given that this is not the
+case, Fibers does not have many of the concurrency invariants that
+such systems enjoy, so perhaps we should default to enabling
+preemption.
 </p>
 <p>To avoid starvation, a fiber can only run once within a &ldquo;turn&rdquo;.
 Each turn starts with a poll on file descriptors of interest and marks
@@ -396,7 +399,9 @@ operations for channels and timers, and an internals interface.
 </td></tr>
 <tr><td align="left" valign="top">&bull; <a href="#Timers" accesskey="4">Timers</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Operations on time.
 </td></tr>
-<tr><td align="left" valign="top">&bull; <a href="#Internals" accesskey="5">Internals</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Scheduler and fiber objects and operations.
+<tr><td align="left" valign="top">&bull; <a href="#REPL-Commands" accesskey="5">REPL Commands</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Experimenting with Fibers at the console.
+</td></tr>
+<tr><td align="left" valign="top">&bull; <a href="#Internals" accesskey="6">Internals</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Scheduler and fiber objects and operations.
 </td></tr>
 </table>
 
@@ -420,7 +425,7 @@ import the <code>(fibers)</code> module:
 thread, use <code>run-fibers</code>.
 </p>
 <dl>
-<dt><a name="index-run_002dfibers"></a>Function: <strong>run-fibers</strong> <em>[init-thunk=<code>#f</code>] [#:install-suspendable-ports?=<code>#t</code>] [#:scheduler=<code>(make-scheduler)</code>] [#:keep-scheduler?]</em></dt>
+<dt><a name="index-run_002dfibers"></a>Function: <strong>run-fibers</strong> <em>[init-thunk=<code>#f</code>] [#:install-suspendable-ports?=<code>#t</code>] [#:scheduler=<code>(make-scheduler)</code>] [#:keep-scheduler?] [#:hz=0]</em></dt>
 <dd><p>Run <var>init-thunk</var> within a fiber in a fresh scheduler, blocking
 until the scheduler has no more runnable fibers.  Return the value(s)
 returned by the call to <var>init-thunk</var>.
@@ -448,6 +453,14 @@ happen to have a pre-existing scheduler (because you used the
 internals interface to create one), you can pass it to
 <code>run-fibers</code> using the <code>#:scheduler</code> keyword argument.
 </p>
+<p>By default <var>hz</var> is 0, indicating that running fibers should never
+be preempted, and should instead run until they need to wait on some
+operation.  That is to say, the default scheduling mode is
+cooperative.  Pass a higher value to cause computationally expensive
+tasks to be preempted if possible.  Note that preemption will only
+occur if the fiber can actually be suspended; See <a href="#Barriers">Barriers</a>, for
+more information.
+</p>
 <p>The scheduler will be destroyed when <code>run-fibers</code> finishes,
 unless the scheduler was already &ldquo;current&rdquo; (see <a href="#Internals">Internals</a>).  If
 you need to keep the scheduler, either make sure it is current or
@@ -456,7 +469,7 @@ argument.
 </p></dd></dl>
 
 <dl>
-<dt><a name="index-spawn_002dfiber"></a>Function: <strong>spawn-fiber</strong> <em>thunk [#:scheduler=<code>(require-current-scheduler)</code>]</em></dt>
+<dt><a name="index-spawn_002dfiber"></a>Function: <strong>spawn-fiber</strong> <em>thunk [scheduler=<code>(require-current-scheduler)</code>]        [#:dynamic-state=<code>(current-dynamic-state)</code>]</em></dt>
 <dd><p>Spawn a new fiber that will run <var>thunk</var>.  Return the new fiber.
 The new fiber will run concurrently with other fibers.
 </p>
@@ -469,6 +482,11 @@ keyword argument.
 <p>Currently, fibers will only ever be run within the scheduler to which
 they are first added, which effectively pins them to a single kernel
 thread.  This limitation may be relaxed in the future.
+</p>
+<p>The fiber will inherit the fluid&ndash;value associations (the dynamic
+state) in place when <code>spawn-fiber</code> is called.  Any
+<code>fluid-set!</code> or parameter set within the fiber will not affect
+fluid or parameter bindings outside the fiber.
 </p></dd></dl>
 
 <dl>
@@ -612,7 +630,7 @@ between fibers on different kernel threads.
 <a name="Timers"></a>
 <div class="header">
 <p>
-Next: <a href="#Internals" accesskey="n" rel="next">Internals</a>, Previous: <a href="#Channels" accesskey="p" rel="prev">Channels</a>, Up: <a href="#Reference" accesskey="u" rel="up">Reference</a> &nbsp; </p>
+Next: <a href="#REPL-Commands" accesskey="n" rel="next">REPL Commands</a>, Previous: <a href="#Channels" accesskey="p" rel="prev">Channels</a>, Up: <a href="#Reference" accesskey="u" rel="up">Reference</a> &nbsp; </p>
 </div>
 <a name="Timers-1"></a>
 <h3 class="section">2.4 Timers</h3>
@@ -643,13 +661,61 @@ operation will succeed with no values.
 </p></dd></dl>
 
 <hr>
+<a name="REPL-Commands"></a>
+<div class="header">
+<p>
+Next: <a href="#Internals" accesskey="n" rel="next">Internals</a>, Previous: <a href="#Timers" accesskey="p" rel="prev">Timers</a>, Up: <a href="#Reference" accesskey="u" rel="up">Reference</a> &nbsp; </p>
+</div>
+<a name="REPL-Commands-1"></a>
+<h3 class="section">2.5 REPL Commands</h3>
+
+<p>Fibers implements some basic extensions to the Guile command-line
+interface (its Read-Eval-Print Loop, or the REPL).  Prefix these
+commands with a comma (<code>,</code>) to run them at the REPL; see
+<code>,help fibers</code> for full details, once you have loaded the
+<code>(fibers)</code> module of course.
+</p>
+<dl>
+<dt><a name="index-scheds"></a>REPL Command: <strong>scheds</strong></dt>
+<dd><p>Show a list of all schedulers.
+</p></dd></dl>
+
+<dl>
+<dt><a name="index-spawn_002dsched"></a>REPL Command: <strong>spawn-sched</strong></dt>
+<dd><p>Create a new scheduler for fibers, and run it on a new kernel thread.
+</p></dd></dl>
+
+<dl>
+<dt><a name="index-kill_002dsched"></a>REPL Command: <strong>kill-sched</strong> <em>sched</em></dt>
+<dd><p>Shut down the scheduler named <var>sched</var>.  Use <code>,scheds</code> to list
+scheduler names.
+</p></dd></dl>
+
+<dl>
+<dt><a name="index-fibers"></a>REPL Command: <strong>fibers</strong> <em>[sched]</em></dt>
+<dd><p>Show a list of all fibers.  If <var>sched</var> is given, limit to fibers
+bound to the given scheduler.
+</p></dd></dl>
+
+<dl>
+<dt><a name="index-spawn_002dfiber-1"></a>REPL Command: <strong>spawn-fiber</strong> <em>exp [sched]</em></dt>
+<dd><p>Spawn a new fiber that runs <var>exp</var>.  If <var>sched</var> is given, the
+fiber will be spawned on the given scheduler.
+</p></dd></dl>
+
+<dl>
+<dt><a name="index-kill_002dfiber"></a>REPL Command: <strong>kill-fiber</strong> <em>fiber</em></dt>
+<dd><p>Shut down a fiber.
+</p></dd></dl>
+
+<hr>
 <a name="Internals"></a>
 <div class="header">
 <p>
-Previous: <a href="#Timers" accesskey="p" rel="prev">Timers</a>, Up: <a href="#Reference" accesskey="u" rel="up">Reference</a> &nbsp; </p>
+Previous: <a href="#REPL-Commands" accesskey="p" rel="prev">REPL Commands</a>, Up: <a href="#Reference" accesskey="u" rel="up">Reference</a> &nbsp; </p>
 </div>
 <a name="Internals-1"></a>
-<h3 class="section">2.5 Internals</h3>
+<h3 class="section">2.6 Internals</h3>
 
 <p>These internal interfaces are a bit dangerous, in the sense that if
 they are used wrongly, they can corrupt the state of your program.
@@ -664,7 +730,8 @@ point, but for now this section is a stub.
 
 <dl>
 <dt><a name="index-make_002dscheduler"></a>Function: <strong>make-scheduler</strong></dt>
-<dd><p>Make a new scheduler in which to run fibers.
+<dd><p>Make a new scheduler in which to run fibers.  <var>hz</var> indicates the
+frequency at which fibers should be preempted.  
 </p></dd></dl>
 
 <dl>
@@ -726,7 +793,7 @@ fiber will be scheduled on the next turn.
 </p></dd></dl>
 
 <dl>
-<dt><a name="index-kill_002dfiber"></a>Function: <strong>kill-fiber</strong> <em>fiber</em></dt>
+<dt><a name="index-kill_002dfiber-1"></a>Function: <strong>kill-fiber</strong> <em>fiber</em></dt>
 <dd><p>Try to kill <var>fiber</var>, causing it to raise an exception.  Note that
 this is currently unimplemented!
 </p></dd></dl>
@@ -795,18 +862,22 @@ if <var>sched</var> is not running.
 <a name="Pitfalls"></a>
 <div class="header">
 <p>
-Next: <a href="#Status" accesskey="n" rel="next">Status</a>, Previous: <a href="#Reference" accesskey="p" rel="prev">Reference</a>, Up: <a href="#Top" accesskey="u" rel="up">Top</a> &nbsp; </p>
+Next: <a href="#Examples" accesskey="n" rel="next">Examples</a>, Previous: <a href="#Reference" accesskey="p" rel="prev">Reference</a>, Up: <a href="#Top" accesskey="u" rel="up">Top</a> &nbsp; </p>
 </div>
 <a name="Pitfalls-1"></a>
 <h2 class="chapter">3 Pitfalls</h2>
 
 <p>Running Guile code within a fiber mostly &ldquo;just works&rdquo;.  There are a
-couple of pitfalls to be aware of though.
+few pitfalls to be aware of though.
 </p>
 <table class="menu" border="0" cellspacing="0">
 <tr><td align="left" valign="top">&bull; <a href="#Blocking" accesskey="1">Blocking</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Avoid calling blocking operations.
 </td></tr>
-<tr><td align="left" valign="top">&bull; <a href="#Mutation" accesskey="2">Mutation</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Avoid unstructured mutation of shared data.
+<tr><td align="left" valign="top">&bull; <a href="#Barriers" accesskey="2">Barriers</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Avoid suspending inside continuation barriers.
+</td></tr>
+<tr><td align="left" valign="top">&bull; <a href="#Mutation" accesskey="3">Mutation</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Avoid unstructured mutation of shared data.
+</td></tr>
+<tr><td align="left" valign="top">&bull; <a href="#Mutexes" accesskey="4">Mutexes</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Mutexes and fibers don&rsquo;t mix very well.
 </td></tr>
 </table>
 
@@ -814,7 +885,7 @@ couple of pitfalls to be aware of though.
 <a name="Blocking"></a>
 <div class="header">
 <p>
-Next: <a href="#Mutation" accesskey="n" rel="next">Mutation</a>, Up: <a href="#Pitfalls" accesskey="u" rel="up">Pitfalls</a> &nbsp; </p>
+Next: <a href="#Barriers" accesskey="n" rel="next">Barriers</a>, Up: <a href="#Pitfalls" accesskey="u" rel="up">Pitfalls</a> &nbsp; </p>
 </div>
 <a name="Blocking-1"></a>
 <h3 class="section">3.1 Blocking</h3>
@@ -867,41 +938,399 @@ currently.  If you need to yield to the scheduler, then at least do a
 <code>(sleep 0)</code> or something.
 </p>
 <hr>
+<a name="Barriers"></a>
+<div class="header">
+<p>
+Next: <a href="#Mutation" accesskey="n" rel="next">Mutation</a>, Previous: <a href="#Blocking" accesskey="p" rel="prev">Blocking</a>, Up: <a href="#Pitfalls" accesskey="u" rel="up">Pitfalls</a> &nbsp; </p>
+</div>
+<a name="Barriers-1"></a>
+<h3 class="section">3.2 Barriers</h3>
+
+<p>When a fiber suspends, Fibers uses <code>abort-to-prompt</code> to save the
+fiber&rsquo;s continuation, saving each pending computation in that fiber to
+the heap.  When the fiber resumes, Fibers invokes the saved
+continuation, effectively replaying these saved stack frames back onto
+the current stack.  For this operation to succeed, the saved
+continuation needs to be <em>suspendable</em>.  A suspendable
+continuation should be able to be resumed after the call to
+<code>abort-to-prompt</code>.
+</p>
+<p>Most continuations in Guile are suspendable.  However, not all of them
+are.  It&rsquo;s possible to explicitly instate a continuation barrier
+(see <a href="http://www.gnu.org/software/guile/manual/guile.html#Continuation-Barriers">Continuation Barriers</a> in <cite>Guile Reference Manual</cite>)
+that will allow the continuation to be aborted but not reinstated:
+</p>
+<div class="example">
+<pre class="example">;; If put-message suspends, we will never resume!
+(run-fibers
+ (lambda ()
+   (with-continuation-barrier
+     (lambda () (put-message channel 42)))))
+</pre></div>
+
+<p>If the <code>put-message</code> call can&rsquo;t succeed directly, then the fiber
+will suspend.  However when the fiber becomes runnable again, it can&rsquo;t
+be rewound because of the barrier.  Because this is the case, when
+Fibers goes to suspend a computation but realizes that the suspended
+fiber could never be resumed, it throws an error instead.
+</p>
+<p><code>with-continuation-barrier</code> is the only function in Guile that
+establishes a continuation barrier on purpose.  However there are
+number of other functions that accidentally establish a continuation
+barrier by recursing into C code and then back to Scheme.  (Guile can
+only rewind the state of a saved computation if Guile created the
+corresponding stack frame, and that&rsquo;s not the case for the
+intermediate stack frame created by the C compiler.)
+</p>
+<p>Accidental continuation barriers are bugs, and the Guile developers
+have been working on removing them over the years.  By now, most of
+the high-priority accidental barriers are gone.  Those that are left
+include:
+</p>
+<ul>
+<li> The body thunk of <code>call-with-blocked-asyncs</code>
+</li><li> GOOPS methods attached to a primitive-generic like <code>+</code> or
+<code>equal?</code>
+</li><li> Dynwind entry/exit handlers, but only when called due to nonlocal
+entry or exit
+</li><li> R6RS custom binary port callbacks
+</li><li> Legacy &ldquo;soft port&rdquo; callbacks
+</li><li> R5RS &ldquo;delay&rdquo; callbacks
+</li><li> Many module system callbacks (module transformers, etc)
+</li><li> SRFI-13 string and character-set callbacks
+</li><li> Callbacks from some SRFI-1 functions
+</li><li> Callbacks from <code>sort</code>
+</li><li> Custom hash table assoc functions
+</li><li> Calls to <code>load-from-path</code> (though, oddly, not <code>load</code>)
+</li><li> Object printers, e.g. custom record printers
+</li><li> <code>call-with-vm</code>
+</li><li> <code>array-map</code> and related array functions
+</li></ul>
+
+<p>This set will be reduced over time as more of <code>libguile</code> is
+rewritten in Scheme.
+</p>
+<p>Finally, for port operations, See <a href="http://www.gnu.org/software/guile/manual/guile.html#Non_002dBlocking-I_002fO">Non-Blocking
+I/O</a> in <cite>Guile Reference Manual</cite>.  When Guile tries to read
+from a file descriptor and nothing is available, normally it would
+call the current read waiter, which Fibers customizes to suspend the
+fiber and run another one in the meantime.  However for procedures
+that have not been rewritten in terms of the &ldquo;suspendable port
+operations&rdquo;, notably including <code>read</code>, <code>write</code>, and
+<code>display</code>, the nothing-to-read condition is handled in C, not
+Scheme, so Guile cannot create a resumable continuation.  In this
+case, instead of erroring, Guile will wait until the file descriptor
+is readable or writable (as appropriate) and then continue.  However
+in the meantime, which may be forever, this blocks other fibers from
+running.  Therefore Fibers users sometimes have to be aware of the
+state of Guile&rsquo;s rewrite of port operations in terms of
+suspendable-port primitives, and to help out if things aren&rsquo;t moving
+fast enough :)
+</p>
+<hr>
 <a name="Mutation"></a>
 <div class="header">
 <p>
-Previous: <a href="#Blocking" accesskey="p" rel="prev">Blocking</a>, Up: <a href="#Pitfalls" accesskey="u" rel="up">Pitfalls</a> &nbsp; </p>
+Next: <a href="#Mutexes" accesskey="n" rel="next">Mutexes</a>, Previous: <a href="#Barriers" accesskey="p" rel="prev">Barriers</a>, Up: <a href="#Pitfalls" accesskey="u" rel="up">Pitfalls</a> &nbsp; </p>
 </div>
 <a name="Mutation-1"></a>
-<h3 class="section">3.2 Mutation</h3>
+<h3 class="section">3.3 Mutation</h3>
 
 <p>Although code run within fibers looks like normal straight-up Scheme,
 it runs concurrently with other fibers.  This means that if you mutate
 shared state and other fibers mutate the same shared state using
 normal Scheme procedures like <code>set!</code>, <code>vector-set!</code>, or the
-like, then probably you&rsquo;re going to have a bad time.  Although
-currently fibers aren&rsquo;t scheduled pre-emptively, multi-step
-transactions may be suspended if your code reaches a yield point in
-the middle of performing the transaction.
+like, then probably you&rsquo;re going to have a bad time.  Even with the
+default cooperative scheduling mode, multi-step transactions may be
+suspended if your code reaches a yield point in the middle of
+performing the transaction.
 </p>
-<p>Likewise if you have multiple kernel threads running fiber schedulers,
-then it could indeed be that you have multiple fibers running in
-parallel.
+<p>Of course if you enable preemption or have multiple kernel threads
+running fiber schedulers and you still use unstructured mutation, then
+it could indeed be that you have many more possible system states.
 </p>
 <p>The best way around this problem is to avoid unstructured mutation,
 and to instead share data by communicating over channels.  Using
 channels to communicate data produces much more robust, safe systems.
 </p>
-<p>If you need to mutate global data, do so within a mutex.
+<p>If you need to mutate global data, the best way is to use an atomic
+variable.  If that is not possible, then consider spawning a fiber to
+manage the mutable data, and communicating with that fiber over
+channels.  Mutexes are also an option but are difficult to use
+correctly; see the considerations from the following section.
 </p>
+<hr>
+<a name="Mutexes"></a>
+<div class="header">
+<p>
+Previous: <a href="#Mutation" accesskey="p" rel="prev">Mutation</a>, Up: <a href="#Pitfalls" accesskey="u" rel="up">Pitfalls</a> &nbsp; </p>
+</div>
+<a name="Mutexes-1"></a>
+<h3 class="section">3.4 Mutexes</h3>
+
+<p>Mutexes are low-level synchronization primitives provided by Guile.
+Used properly, they can be used to build concurrent systems that
+concurrently access data without corrupting it.
+</p>
+<p>See <a href="http://www.gnu.org/software/guile/manual/guile.html#Mutexes-and-Condition-Variables">Mutexes and Condition Variables</a> in <cite>Guile Reference
+Manual</cite>, for some reasons why mutexes aren&rsquo;t so great for Guile in
+general.
+</p>
+<p>Guile&rsquo;s mutexes are an even worse solution with a Fibers system.  It
+is a bad idea for a fiber to grab a Guile mutex, because if the mutex
+is not available, Guile will suspend not just the fiber that is
+running but the entire kernel thread.  If the mutex is available, the
+fiber obtains it, cool; but if it the fiber suspends while holding a
+mutex, that&rsquo;s bad news.  Any fiber trying to acquire a mutex while a
+suspended fiber from the same thread already has the mutex will result
+in an error: as Guile thinks that the mutex has already been acquired
+by the current thread, it detects recursion and bails out.
+</p>
+<p>With condition variables, similar problems arise: waiting on a
+condition variable will block indefinitely, if the condition can only
+be signalled by another fiber in the current kernel thread.
+</p>
+<p>The root of this problem is that Guile associates mutexes with kernel
+threads, not fibers.  It would be possible however to make a
+Fibers-appropriate implementation of mutexes, but we suggest that
+users try atomic boxes or channels instead.  If you do use mutexes,
+take care to never suspend a fiber while it owns any mutex.
+</p>
+<hr>
+<a name="Examples"></a>
+<div class="header">
+<p>
+Next: <a href="#Status" accesskey="n" rel="next">Status</a>, Previous: <a href="#Pitfalls" accesskey="p" rel="prev">Pitfalls</a>, Up: <a href="#Top" accesskey="u" rel="up">Top</a> &nbsp; </p>
+</div>
+<a name="Examples-1"></a>
+<h2 class="chapter">4 Examples</h2>
+
+<p>Here are some small examples to get you started.
+</p>
+<table class="menu" border="0" cellspacing="0">
+<tr><td align="left" valign="top">&bull; <a href="#Ping" accesskey="1">Ping</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">An echo server and client.
+</td></tr>
+<tr><td align="left" valign="top">&bull; <a href="#Memcached" accesskey="2">Memcached</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">A simple memcached server and client.
+</td></tr>
+<tr><td align="left" valign="top">&bull; <a href="#Web-Server" accesskey="3">Web Server</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Guile&rsquo;s non-blocking web server.
+</td></tr>
+</table>
+
+<p>More examples would be great, especially demonstrating interesting
+things that can be done with channels.
+</p>
+<hr>
+<a name="Ping"></a>
+<div class="header">
+<p>
+Next: <a href="#Memcached" accesskey="n" rel="next">Memcached</a>, Up: <a href="#Examples" accesskey="u" rel="up">Examples</a> &nbsp; </p>
+</div>
+<a name="Ping-1"></a>
+<h3 class="section">4.1 Ping</h3>
+
+<a name="Server"></a>
+<h4 class="subsection">4.1.1 Server</h4>
+
+<p>This simple server listens on a TCP port, echoing lines back to any
+user that connects.  This file can be found in
+<code>examples/ping-server.scm</code>, and can be run from the build dir as
+<code>./env guile examples/ping-server.scm</code>.
+</p>
+<p>First, we use some standard Guile modules, and the fibers module.
+</p>
+<div class="example">
+<pre class="example">(use-modules (rnrs bytevectors)
+             (fibers)
+             (ice-9 textual-ports)
+             (ice-9 rdelim)
+             (ice-9 match))
+</pre></div>
+
+<p>We run the server within a <code>run-fibers</code> call.
+</p>
+<div class="example">
+<pre class="example">(define* (run-ping-server #:key
+                          (host #f)
+                          (family AF_INET)
+                          (addr (if host
+                                    (inet-pton family host)
+                                    INADDR_LOOPBACK))
+                          (port 11211)
+                          (socket (make-default-socket family addr port)))
+  (listen socket 1024)
+  (sigaction SIGPIPE SIG_IGN)
+  (socket-loop socket (make-hash-table)))
+
+(run-fibers run-ping-server)
+</pre></div>
+
+<p>Up to here, all good.  Perhaps we should look at how to open a socket;
+here are a couple helpers that appear often in applications that use
+suspendable ports.  See <a href="http://www.gnu.org/software/guile/manual/guile.html#Non_002dBlocking-I_002fO">Non-Blocking I/O</a> in <cite>Guile
+Reference Manual</cite>, for full details.
+</p>
+<div class="example">
+<pre class="example">(define (set-nonblocking! port)
+  (fcntl port F_SETFL (logior O_NONBLOCK (fcntl port F_GETFL)))
+  (setvbuf port 'block 1024))
+
+(define (make-default-socket family addr port)
+  (let ((sock (socket PF_INET SOCK_STREAM 0)))
+    (setsockopt sock SOL_SOCKET SO_REUSEADDR 1)
+    (fcntl sock F_SETFD FD_CLOEXEC)
+    (bind sock family addr port)
+    (set-nonblocking! sock)
+    sock))
+</pre></div>
+
+<p>We hope to make this easier in the future; it&rsquo;s a bit too much
+ceremony.  Now, the main dish is the server loop, that simply accepts
+new connections, forking off a fiber for each connection:
+</p>
+<div class="example">
+<pre class="example">(define (socket-loop socket store)
+  (let loop ()
+    (match (accept socket)
+      ((client . addr)
+       (set-nonblocking! client)
+       ;; Disable Nagle's algorithm.  We buffer ourselves.
+       (setsockopt client IPPROTO_TCP TCP_NODELAY 0)
+       (spawn-fiber (lambda () (client-loop client addr store)))
+       (loop)))))
+</pre></div>
+
+<p>Finally, the loop to handle a single client:
+</p>
+<div class="example">
+<pre class="example">(define (client-loop port addr store)
+  (let loop ()
+    ;; TODO: Restrict read-line to 512 chars.
+    (let ((line (read-line port)))
+      (cond
+       ((eof-object? line)
+        (close-port port))
+       (else
+        (put-string port line)
+        (put-char port #\newline)
+        (force-output port)
+        (loop))))))
+</pre></div>
+
+<p>This ping server is fairly straightforward, and is only flawed in a
+couple of ways: it doesn&rsquo;t limit the line size, and so is vulnerable
+to memory exhaustion if the client gives it a very, very big line, and
+additionally, it does not time out clients after inactivity, so the
+poll set could get quite large.
+</p>
+<p>In practice the limit for the number of connections is imposed by the
+system in the form of a file descriptor limit.  Use <code>ulimit -n</code>
+to increase this limit on the console, or <code>setrlimit</code> to increase
+it from Guile, within the hard limits imposed by the system.
+</p>
+<a name="Client"></a>
+<h4 class="subsection">4.1.2 Client</h4>
+
+<p>The client is similar to the server; see
+<code>examples/ping-client.scm</code> for full details.  It can be run as
+<code>./env guile examples/ping-client.scm N M</code>, to make N concurrent
+connections to the server and make a series of M requests on each
+connection.  It spawns a fiber per connection, and then uses a normal
+Guile loop to make the serial requests.
+</p>
+<div class="example">
+<pre class="example">(define (run-ping-test num-clients num-connections)
+  ;; The getaddrinfo call blocks, unfortunately.  Call it once before
+  ;; spawning clients.
+  (let ((addrinfo (car (getaddrinfo &quot;localhost&quot; &quot;11211&quot;))))
+    (let lp ((n 0))
+      (when (&lt; n num-clients)
+        (spawn-fiber
+         (lambda ()
+           (client-loop addrinfo n num-connections)))
+        (lp (1+ n))))))
+</pre></div>
+
+<p>Running this on a laptop from 2015 yields results more or less like
+this:
+</p>
+<div class="example">
+<pre class="example">$ time ./env guile examples/ping-client.scm 1000 100
+
+real	0m2.478s
+user	0m1.632s
+sys	0m0.552s
+</pre></div>
+
+<p>That&rsquo;s a throughput of somewhere around 40000 fiber switches per
+second on each side, which is none too shabby.
+</p>
+<hr>
+<a name="Memcached"></a>
+<div class="header">
+<p>
+Next: <a href="#Web-Server" accesskey="n" rel="next">Web Server</a>, Previous: <a href="#Ping" accesskey="p" rel="prev">Ping</a>, Up: <a href="#Examples" accesskey="u" rel="up">Examples</a> &nbsp; </p>
+</div>
+<a name="Memcached-1"></a>
+<h3 class="section">4.2 Memcached</h3>
+
+<p>Similarly to the echo server, Fibers includes an example memcached
+server and client.  Run the server like this:
+</p>
+<div class="example">
+<pre class="example">$ ./env guile examples/memcached-server.scm
+</pre></div>
+
+<p>Run the client as with the ping client:
+</p>
+<div class="example">
+<pre class="example">$ time ./env guile examples/memcached-client.scm 1000 100
+
+real	0m8.399s
+user	0m6.492s
+sys	0m1.456s
+</pre></div>
+
+<p>Here we see a throughput of around 12000 puts plus 12000 gets per
+second; pretty good for a basic implementation.
+</p>
+<hr>
+<a name="Web-Server"></a>
+<div class="header">
+<p>
+Previous: <a href="#Memcached" accesskey="p" rel="prev">Memcached</a>, Up: <a href="#Examples" accesskey="u" rel="up">Examples</a> &nbsp; </p>
+</div>
+<a name="Web-Server-1"></a>
+<h3 class="section">4.3 Web Server</h3>
+
+<p>Fibers includes a &ldquo;backend&rdquo; for Guile&rsquo;s built-in web server that
+uses fibers.  To run a web server that serves each client from fibers,
+specify the <code>fibers</code> backend when running your web server:
+</p>
+<div class="example">
+<pre class="example">(use-modules (web server))
+
+(define (handler request body)
+  (values '((content-type . (text/plain)))
+          &quot;Hello, World!&quot;))
+
+(run-server handler 'fibers)
+</pre></div>
+
+<p>Performance seems to be on par with the standard web server backend
+implementation shipped with Guile, though it is not as
+battle-hardened.  See <a href="#Barriers">Barriers</a>, as well, for things that need
+improving on the Guile side of things.
+</p>
+
+
 <hr>
 <a name="Status"></a>
 <div class="header">
 <p>
-Previous: <a href="#Pitfalls" accesskey="p" rel="prev">Pitfalls</a>, Up: <a href="#Top" accesskey="u" rel="up">Top</a> &nbsp; </p>
+Previous: <a href="#Examples" accesskey="p" rel="prev">Examples</a>, Up: <a href="#Top" accesskey="u" rel="up">Top</a> &nbsp; </p>
 </div>
 <a name="Project-status"></a>
-<h2 class="chapter">4 Project status</h2>
+<h2 class="chapter">5 Project status</h2>
 
 <p>It&rsquo;s early days.  At the time of this writing, no one uses fibers in
 production that we are aware of.  Should you be the first?  Well
