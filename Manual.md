@@ -13,10 +13,10 @@ Next: <a href="#Introduction" accesskey="n" rel="next">Introduction</a>, Up: <a 
 <h1 class="top">Fibers</h1>
 
 
-<p>This manual is for Fibers (version 0.4.0, updated
-16 December 2016)
+<p>This manual is for Fibers (version 0.5.0, updated
+19 January 2016)
 </p>
-<p>Copyright 2016 Andy Wingo
+<p>Copyright 2016-2017 Andy Wingo
 </p>
 <blockquote>
 <p>Permission is granted to copy, distribute and/or modify this document
