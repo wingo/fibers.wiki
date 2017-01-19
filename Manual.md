@@ -56,6 +56,8 @@ Next: <a href="#Reference" accesskey="n" rel="next">Reference</a>, Previous: <a 
 </td></tr>
 <tr><td align="left" valign="top">&bull; <a href="#Design" accesskey="2">Design</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Fibers&rsquo; point in the design space.
 </td></tr>
+<tr><td align="left" valign="top">&bull; <a href="#Parallelism" accesskey="3">Parallelism</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Faster throughput via more cores.
+</td></tr>
 </table>
 
 <hr>
@@ -292,16 +294,16 @@ timeouts and condition variables.
 <a name="Design"></a>
 <div class="header">
 <p>
-Previous: <a href="#Context" accesskey="p" rel="prev">Context</a>, Up: <a href="#Introduction" accesskey="u" rel="up">Introduction</a> &nbsp; </p>
+Next: <a href="#Parallelism" accesskey="n" rel="next">Parallelism</a>, Previous: <a href="#Context" accesskey="p" rel="prev">Context</a>, Up: <a href="#Introduction" accesskey="u" rel="up">Introduction</a> &nbsp; </p>
 </div>
 <a name="Fibers-design"></a>
 <h3 class="section">1.2 Fibers design</h3>
 
 <p>In Fibers, the unit of computation is the <em>fiber</em>, a lightweight
-thread managed by Guile.  A fiber communicates with the world via
-normal Guile ports: <code>get-bytevector</code>, <code>put-string</code>, and all
-that.  Between themselves, fibers send and receive Scheme values over
-<em>channels</em>.
+thread managed by Guile.  A fiber communicates with the outside world
+via normal Guile ports: <code>get-bytevector</code>, <code>put-string</code>, and
+all that.  Within a single Guile process fibers communicate by sending
+and receiving Scheme values over <em>channels</em>.
 </p>
 <p>Whenever a fiber tries to read but no data is available, or tries to
 write but no data can be written, Guile will suspend the fiber and
@@ -320,7 +322,11 @@ state of their system.
 </p>
 <p>Currently in Fibers there is no ambient scheduler running; an error is
 signalled if a user calls <code>spawn-fiber</code> while not inside a
-<code>run-fibers</code> invocation. 
+<code>run-fibers</code> invocation.  However it is possible to communicate
+with fibers via channels or other Concurrent ML-like operations, even
+outside of a <code>run-fibers</code> invocation.  If an operation would
+block, it suspends the entire kernel thread until the operation can
+proceed.
 </p>
 <p>On the Scheme level, a fiber is a delimited continuation.  When a
 scheduler runs a fiber, it does so within a prompt; when the fiber
@@ -329,19 +335,18 @@ resulting continuation as part of the fiber&rsquo;s state.  In this way the
 per-fiber computational state overhead is just the size of the pending
 stack frames of the fiber, which can be just a handful of words.
 </p>
-<p>Currently fibers are pinned to the kernel thread in which they are
-created.  We should probably implement some kind of work-stealing
-behavior so that if you choose to devote multiple CPU cores to
-servicing fibers, that they can share the workload.
+<p>By default, Fibers takes advantage of all available cores on your
+system.  See <a href="#Parallelism">Parallelism</a>, for full details.
 </p>
 <p>Ports are how fibers communicate with the world; channels are how
 fibers communicate with each other.  Channels are meeting places
-between fibers.  A fiber that goes to send a message over a channel
-will block until there is a fiber ready to receive the message, and
-vice versa.  Once both parties are ready, the message is exchanged and
-both parties resume.  There can be multiple fibers waiting to read and
-write on a channel, allowing channels to express not only pipelines
-but also common concurrency patterns such as fan-in and fan-out.
+between fibers, or between threads.  A fiber or thread that goes to
+send a message over a channel will block until there is a fiber or
+thread ready to receive the message, and vice versa.  Once both
+parties are ready, the message is exchanged and both parties resume.
+There can be multiple fibers and threads waiting to read and write on
+a channel, allowing channels to express not only pipelines but also
+common concurrency patterns such as fan-in and fan-out.
 </p>
 <p>Unlike Erlang channels, channels in Fibers are purely local and do not
 attempt to provide the illusion of network transparency.  This does
@@ -350,24 +355,21 @@ backpressure support than Erlang, blocking when no receiver is
 available to handle a message instead of letting the sender keep
 sending many messages.
 </p>
-<p>On the other hand, currently fibers default to not being preemptively
-scheduled.  A fiber will only suspend when it would block on channel
-receive or send, or on read or write on a port.  This would be an OK
-point in the design space if only one kernel thread could be running
-fibers at once, as in Node.js.  However given that this is not the
-case, Fibers does not have many of the concurrency invariants that
-such systems enjoy, so perhaps we should default to enabling
-preemption.
-</p>
 <p>To avoid starvation, a fiber can only run once within a &ldquo;turn&rdquo;.
 Each turn starts with a poll on file descriptors of interest and marks
 the associated fibers as runnable.  If no fiber is runnable at the
 start of the poll, the poll call will ask the kernel to wait for a
-runnable descriptor.  Otherwise the poll call will ask the kernel to
-return immediately.  There is an additional FD added to the poll set
-that is used to interrupt a blocking poll, for example if a fiber
-becomes runnable due to I/O on a channel from a separate kernel thread
-while the first scheduler was still polling.
+runnable descriptor.  Otherwise the poll call will still check for
+runnable file descriptors, but also ask the kernel to return
+immediately.  There is an additional FD added to the poll set that is
+used to interrupt a blocking poll, for example if a fiber becomes
+runnable due to I/O on a channel from a separate kernel thread while
+the first scheduler was still polling.
+</p>
+<p>If a fiber runs for too long (by default, 10 milliseconds), it will be
+<em>preempted</em>: interrupted and rescheduled for the next turn.  The
+preemption frequency can be tuned by the user or turned off for a
+fully cooperative scheduling model.
 </p>
 <p>To enable expressive cross-kernel-thread communications, channel sends
 and receives are atomic and thread-safe.
@@ -378,6 +380,56 @@ scheduler.  That call to run the scheduler will only return when there
 there are no more fibers waiting to be scheduled.
 </p>
 <hr>
+<a name="Parallelism"></a>
+<div class="header">
+<p>
+Previous: <a href="#Design" accesskey="p" rel="prev">Design</a>, Up: <a href="#Introduction" accesskey="u" rel="up">Introduction</a> &nbsp; </p>
+</div>
+<a name="Parallelism-1"></a>
+<h3 class="section">1.3 Parallelism</h3>
+
+<p>By default, Fibers will take advantage of all CPU cores available to
+it.  The degree of parallelism is controlled by the
+<code>#:parallelism</code> keyword argument to <code>run-fibers</code>, which
+defaults to <code>(current-processor-count)</code>.
+See <a href="http://www.gnu.org/software/guile/manual/guile.html#Threads">Threads</a> in <cite>Guile Reference Manual</cite>, for more
+information on <code>current-processor-count</code>.  Pass a different
+argument to <code>#:parallelism</code> to choose a different degree of
+parallelism, for example <code>1</code> for single-threaded operation.  To
+allocate specific cores to a Guile process, use the <code>taskset</code>
+command-line utility.
+</p>
+<p>A newly spawned fiber will be scheduled on the kernel thread in which
+it was created, unless <code>#:parallel? #t</code> was passed to the
+<code>spawn-fiber</code> invocation, in which case its initial kernel thread
+will be selected at random.  In this way the default is to preserve
+locality of memory access and minimize cross-thread coordination.
+</p>
+<p>Additionally, after a scheduler has exhausted its run queue for the
+current turn, if it has nothing scheduled for the next turn it will
+try to steal work from other schedulers.  This <em>work stealing</em>
+allows a set of parallel schedulers to automatically rebalance and
+burn through the current global run queue as fast as possible.
+</p>
+<p>After processing its current run queue, possibly including stolen work
+if its next run queue was empty, a scheduler will then ask the
+operating system for any file descriptors that have pending activity.
+The scheduler puts a time limit on this sleep phase if there are
+pending timeouts, but otherwise the sleep will only wake up when a
+file descriptor becomes readable or writable, or if another thread
+wakes up the scheduler.  Schedulers that are sleeping do not
+participate in work stealing.  For this reason there is another source
+of work rebalancing in Fibers, <em>work sharing</em>.  As mentioned
+above, to schedule a fiber on a random remote scheduler, use
+<code>spawn-fiber</code> with the <code>#:parallel? #t</code> keyword argument.
+</p>
+<p>The specifics of the scheduling algorithm may change, and it may be
+that there is no global &ldquo;best scheduler&rdquo;.  We look forward to
+experimenting and finding not only a good default algorithm, but also
+a library that you can use to find your own local maximum in the
+scheduling space.
+</p>
+<hr>
 <a name="Reference"></a>
 <div class="header">
 <p>
@@ -386,9 +438,9 @@ Next: <a href="#Pitfalls" accesskey="n" rel="next">Pitfalls</a>, Previous: <a hr
 <a name="API-reference"></a>
 <h2 class="chapter">2 API reference</h2>
 
-<p>Fibers is a library built on Guile, consisting of a public interface,
-base support for asynchronous operations, implementations of
-operations for channels and timers, and an internals interface.
+<p>Fibers is a library built on Guile.  It consists of a public
+interface, base support for asynchronous operations, implementations
+of operations for channels and timers, and an internals interface.
 </p>
 <table class="menu" border="0" cellspacing="0">
 <tr><td align="left" valign="top">&bull; <a href="#Using-Fibers" accesskey="1">Using Fibers</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">User-facing interface to fibers
@@ -425,7 +477,7 @@ import the <code>(fibers)</code> module:
 thread, use <code>run-fibers</code>.
 </p>
 <dl>
-<dt><a name="index-run_002dfibers"></a>Function: <strong>run-fibers</strong> <em>[init-thunk=<code>#f</code>] [#:install-suspendable-ports?=<code>#t</code>] [#:scheduler=<code>(make-scheduler)</code>] [#:keep-scheduler?] [#:hz=0]</em></dt>
+<dt><a name="index-run_002dfibers"></a>Function: <strong>run-fibers</strong> <em>[init-thunk=<code>#f</code>]        [#:install-suspendable-ports?=<code>#t</code>]        [#:scheduler=<code>#f</code>]        [#:parallelism=<code>(current-processor-count)</code>]        [#:cpus=<code>(getaffinity 0)</code>]        [#:hz=100]</em></dt>
 <dd><p>Run <var>init-thunk</var> within a fiber in a fresh scheduler, blocking
 until the scheduler has no more runnable fibers.  Return the value(s)
 returned by the call to <var>init-thunk</var>.
@@ -448,28 +500,30 @@ details on suspendable ports.  If for some reason you want port reads
 or writes to prevent other fibers from running, pass <code>#f</code> as the
 <code>#:install-suspendable-ports?</code> keyword argument.
 </p>
-<p>By default, <code>run-fibers</code> will create a fresh scheduler.  If you
-happen to have a pre-existing scheduler (because you used the
-internals interface to create one), you can pass it to
-<code>run-fibers</code> using the <code>#:scheduler</code> keyword argument.
+<p>By default, <code>run-fibers</code> will create a fresh scheduler, and
+destroy it after <code>run-fibers</code> finishes.  If you happen to have a
+pre-existing scheduler (because you used the internals interface to
+create one), you can pass it to <code>run-fibers</code> using the
+<code>#:scheduler</code> keyword argument.  In that case the scheduler will
+not be destroyed when <code>run-fibers</code> finishes.
 </p>
-<p>By default <var>hz</var> is 0, indicating that running fibers should never
-be preempted, and should instead run until they need to wait on some
-operation.  That is to say, the default scheduling mode is
-cooperative.  Pass a higher value to cause computationally expensive
-tasks to be preempted if possible.  Note that preemption will only
-occur if the fiber can actually be suspended; See <a href="#Barriers">Barriers</a>, for
-more information.
+<p>If <code>run-fibers</code> creates a scheduler on your behalf, it will
+arrange for a number of &ldquo;peer&rdquo; schedulers to also be created, up to
+a total scheduler count controlled by the <var>parallelism</var> keyword
+argument.  These peer schedulers will be run in separate threads and
+will participate in work rebalancing.  The fibers will be run on the
+CPUs specified by <var>cpus</var>.  See <a href="#Parallelism">Parallelism</a>.
 </p>
-<p>The scheduler will be destroyed when <code>run-fibers</code> finishes,
-unless the scheduler was already &ldquo;current&rdquo; (see <a href="#Internals">Internals</a>).  If
-you need to keep the scheduler, either make sure it is current or
-explicitly pass <code>#t</code> as the <code>#:keep-scheduler?</code> keyword
-argument.
+<p>By default <var>hz</var> is 100, indicating that running fibers should be
+preempted 100 times per every second of CPU time (not wall-clock
+time).  Note that preemption will only occur if the fiber can actually
+be suspended; See <a href="#Barriers">Barriers</a>, for more information.  Pass <code>0</code>
+for <var>hz</var> to disable preemption, effectively making scheduling
+fully cooperative.
 </p></dd></dl>
 
 <dl>
-<dt><a name="index-spawn_002dfiber"></a>Function: <strong>spawn-fiber</strong> <em>thunk [scheduler=<code>(require-current-scheduler)</code>]        [#:dynamic-state=<code>(current-dynamic-state)</code>]</em></dt>
+<dt><a name="index-spawn_002dfiber"></a>Function: <strong>spawn-fiber</strong> <em>thunk [scheduler=<code>(require-current-scheduler)</code>]        [#:parallel?=<code>#f</code>]</em></dt>
 <dd><p>Spawn a new fiber that will run <var>thunk</var>.  Return the new fiber.
 The new fiber will run concurrently with other fibers.
 </p>
@@ -479,9 +533,10 @@ scheduler, which is useful to ensure that the fiber runs on a
 different kernel thread.  In that case, pass the <code>#:scheduler</code>
 keyword argument.
 </p>
-<p>Currently, fibers will only ever be run within the scheduler to which
-they are first added, which effectively pins them to a single kernel
-thread.  This limitation may be relaxed in the future.
+<p>If <var>parallel?</var> is true, the fiber will be started not
+(necessarily) on <var>scheduler</var>, but on a random member of the peer
+set of <var>scheduler</var>.  See <a href="#Parallelism">Parallelism</a>.  Note that every
+scheduler is a member of its own peer set.
 </p>
 <p>The fiber will inherit the fluid&ndash;value associations (the dynamic
 state) in place when <code>spawn-fiber</code> is called.  Any
@@ -546,7 +601,10 @@ operation cannot complete directly, block until it can complete.
 </p></dd></dl>
 
 <p>See <a href="#Introduction">Introduction</a>, for more on the &ldquo;Concurrent ML&rdquo; system that
-introduced the concept of the operation abstraction.
+introduced the concept of the operation abstraction.  In the context
+of Fibers, &ldquo;blocking&rdquo; means to suspend the current fiber, or to
+suspend the current kernel thread if the operation is performed
+outside of a fiber.
 </p>
 <p>There is also a low-level constructor for other modules that implement
 primitive operation types:
@@ -589,19 +647,19 @@ the channels module:
 <dl>
 <dt><a name="index-put_002doperation"></a>Function: <strong>put-operation</strong> <em>channel message</em></dt>
 <dd><p>Make an operation that if and when it completes will rendezvous with a
-receiver fiber to send <var>message</var> over <var>channel</var>.
+receiving operation to send <var>message</var> over <var>channel</var>.
 </p></dd></dl>
 
 <dl>
 <dt><a name="index-get_002doperation"></a>Function: <strong>get-operation</strong> <em>channel</em></dt>
 <dd><p>Make an operation that if and when it completes will rendezvous with a
-sender fiber to receive one value from <var>channel</var>.
+sending operation to receive one value from <var>channel</var>.
 </p></dd></dl>
 
 <dl>
 <dt><a name="index-put_002dmessage"></a>Function: <strong>put-message</strong> <em>channel message</em></dt>
 <dd><p>Send <var>message</var> on <var>channel</var>, and return zero values.  If there
-is already another fiber waiting to receive a message on this channel,
+is already a receiver waiting to receive a message on this channel,
 give it our message and continue.  Otherwise, block until a receiver
 becomes available.
 </p>
@@ -613,8 +671,8 @@ becomes available.
 
 <dl>
 <dt><a name="index-get_002dmessage"></a>Function: <strong>get-message</strong> <em>channel</em></dt>
-<dd><p>Receive a message from <var>channel</var> and return it.  If there is already
-another fiber waiting to send a message on this channel, take its
+<dd><p>Receive a message from <var>channel</var> and return it.  If there is
+already a receiver waiting to send a message on this channel, take its
 message directly.  Otherwise, block until a sender becomes available.
 </p>
 <p>Equivalent to:
@@ -657,7 +715,8 @@ operation will succeed with no values.
 
 <dl>
 <dt><a name="index-sleep-1"></a>Function: <strong>sleep</strong> <em>seconds</em></dt>
-<dd><p>Block the calling fiber until <var>seconds</var> have elapsed.
+<dd><p>Block the calling fiber or kernel thread until <var>seconds</var> have
+elapsed.
 </p></dd></dl>
 
 <hr>
@@ -729,17 +788,20 @@ point, but for now this section is a stub.
 </pre></div>
 
 <dl>
-<dt><a name="index-make_002dscheduler"></a>Function: <strong>make-scheduler</strong></dt>
-<dd><p>Make a new scheduler in which to run fibers.  <var>hz</var> indicates the
-frequency at which fibers should be preempted.  
+<dt><a name="index-make_002dscheduler"></a>Function: <strong>make-scheduler</strong> <em>[#:parallelism=<code>#f</code>]        [#:prompt-tag=<code>(make-prompt-tag &quot;fibers&quot;)</code>]</em></dt>
+<dd>
+<p>Make a new scheduler in which to run fibers.  If <var>parallelism</var> is
+true, it should be an integer indicating the number of schedulers to
+make.  The resulting schedulers will all share the same prompt tag and
+will steal and share out work from among themselves.
 </p></dd></dl>
 
 <dl>
 <dt><a name="index-with_002dscheduler"></a>Special Form: <strong>with-scheduler</strong> <em>scheduler body ...</em></dt>
 <dd><p>Evaluate <code>(begin <var>body</var> ...)</code> in an environment in which
-<var>scheduler</var> is bound to the current kernel thread and marked as
-current.  Signal an error if <var>scheduler</var> is already running in some
-other kernel thread.
+<var>scheduler</var> is bound to the current kernel thread.  Signal an
+error if <var>scheduler</var> is already running in some other kernel
+thread.
 </p></dd></dl>
 
 <dl>
@@ -748,10 +810,28 @@ other kernel thread.
 </p></dd></dl>
 
 <dl>
-<dt><a name="index-run_002dscheduler"></a>Function: <strong>run-scheduler</strong> <em>sched</em></dt>
+<dt><a name="index-scheduler_002dkernel_002dthread"></a>Function: <strong>scheduler-kernel-thread</strong> <em>sched</em></dt>
+<dd><p>Return the kernel thread that <var>sched</var> is running on, or <code>#f</code>
+if it is not currently running.
+</p></dd></dl>
+
+<dl>
+<dt><a name="index-scheduler_002dremote_002dpeers"></a>Function: <strong>scheduler-remote-peers</strong> <em>sched</em></dt>
+<dd><p>Return a list of peer schedulers of <var>sched</var>, not including
+<var>sched</var> itself.
+</p></dd></dl>
+
+<dl>
+<dt><a name="index-choose_002dparallel_002dscheduler"></a>Function: <strong>choose-parallel-scheduler</strong> <em>sched</em></dt>
+<dd><p>Return a random scheduler from <var>sched</var>&rsquo;s peer set.  Note that
+<var>sched</var>&rsquo;s peer set includes <var>sched</var> itself.
+</p></dd></dl>
+
+<dl>
+<dt><a name="index-run_002dscheduler"></a>Function: <strong>run-scheduler</strong> <em>sched finished?</em></dt>
 <dd><p>Run <var>sched</var> until there are no more fibers ready to run, no file
-descriptors being waited on, and no more timers pending to run.  Return
-zero values.
+descriptors being waited on, and no more timers pending to run, and
+calling the <var>finished?</var> thunk returns true.  Return zero values.
 </p></dd></dl>
 
 <dl>
@@ -772,19 +852,17 @@ writable.
 </p></dd></dl>
 
 <dl>
-<dt><a name="index-resume_002don_002dtimer"></a>Function: <strong>resume-on-timer</strong> <em>fiber expiry get-thunk</em></dt>
-<dd><p>Arrange to resume <var>fiber</var> when the absolute real time is greater
-than or equal to <var>expiry</var>, expressed in internal time units.  The
-fiber will be resumed with the result of calling <var>get-thunk</var>.  If
-<var>get-thunk</var> returns <code>#f</code>, that indicates that some other
-operation performed this operation first, and so no resume is
-performed.
+<dt><a name="index-add_002dtimer"></a>Function: <strong>add-timer</strong> <em>sched expiry thunk</em></dt>
+<dd><p>Arrange to call <var>thunk</var> when the absolute real time is greater
+than or equal to <var>expiry</var>, expressed in internal time units.
 </p></dd></dl>
 
 <dl>
 <dt><a name="index-create_002dfiber"></a>Function: <strong>create-fiber</strong> <em>sched thunk</em></dt>
-<dd><p>Spawn a new fiber in <var>sched</var> with the continuation <var>thunk</var>.  The
-fiber will be scheduled on the next turn.
+<dd><p>Spawn a new fiber in <var>sched</var> with the continuation <var>thunk</var>.
+The fiber will be scheduled on the next turn.  <var>thunk</var> will run
+with a copy of the current dynamic state, isolating fluid and
+parameter mutations to the fiber.
 </p></dd></dl>
 
 <dl>
@@ -800,13 +878,15 @@ this is currently unimplemented!
 
 <dl>
 <dt><a name="index-fiber_002dscheduler"></a>Function: <strong>fiber-scheduler</strong> <em>fiber</em></dt>
-<dd><p>Return the scheduler of <var>fiber</var>.
+<dd><p>Return the scheduler of <var>fiber</var>.  Note that if the fiber is on a
+run queue, this may change out from under you due to work stealing.
 </p></dd></dl>
 
 <dl>
 <dt><a name="index-fiber_002dcontinuation"></a>Function: <strong>fiber-continuation</strong></dt>
 <dd><p>Return the continuation of <var>fiber</var>, or <code>#f</code> if <var>fiber</var> is
-not suspended.
+not suspended.  Again, if <var>fiber</var> is on a run queue or could be
+resumed by a parallel scheduler, this continuation may change.
 </p></dd></dl>
 
 <dl>
@@ -848,14 +928,12 @@ resumed when it is suspended.  This function is thread-safe even if
 </p></dd></dl>
 
 <dl>
-<dt><a name="index-current_002dscheduler"></a>Function: <strong>current-scheduler</strong></dt>
-<dd><p>Return the current scheduler, or <code>#f</code> if no scheduler is current.
-</p></dd></dl>
-
-<dl>
-<dt><a name="index-scheduler_002dkernel_002dthread"></a>Function: <strong>scheduler-kernel-thread</strong> <em>sched</em></dt>
-<dd><p>Return the kernel thread on which <var>sched</var> is running, or <code>#f</code>
-if <var>sched</var> is not running.
+<dt><a name="index-yield_002dcurrent_002dfiber"></a>Function: <strong>yield-current-fiber</strong></dt>
+<dd><p>Yield control to the current scheduler.  Like
+<code>suspend-current-fiber</code> followed directly by <code>resume-fiber</code>,
+except that it avoids suspending if the current continuation isn&rsquo;t
+suspendable.  Returns <code>#t</code> if the yield succeeded, or <code>#f</code>
+otherwise.
 </p></dd></dl>
 
 <hr>
@@ -1040,14 +1118,15 @@ Next: <a href="#Mutexes" accesskey="n" rel="next">Mutexes</a>, Previous: <a href
 it runs concurrently with other fibers.  This means that if you mutate
 shared state and other fibers mutate the same shared state using
 normal Scheme procedures like <code>set!</code>, <code>vector-set!</code>, or the
-like, then probably you&rsquo;re going to have a bad time.  Even with the
-default cooperative scheduling mode, multi-step transactions may be
+like, then probably you&rsquo;re going to have a bad time.  This is
+especially the case considering that the default is to run as many
+schedulers in parallel as your machine has cores, and also to preempt
+fibers at any time.
+</p>
+<p>Even if you explicitly choose a cooperative scheduling mode by
+disabling interrupts and parallelism, multi-step transactions may be
 suspended if your code reaches a yield point in the middle of
 performing the transaction.
-</p>
-<p>Of course if you enable preemption or have multiple kernel threads
-running fiber schedulers and you still use unstructured mutation, then
-it could indeed be that you have many more possible system states.
 </p>
 <p>The best way around this problem is to avoid unstructured mutation,
 and to instead share data by communicating over channels.  Using
@@ -1094,7 +1173,9 @@ be signalled by another fiber in the current kernel thread.
 threads, not fibers.  It would be possible however to make a
 Fibers-appropriate implementation of mutexes, but we suggest that
 users try atomic boxes or channels instead.  If you do use mutexes,
-take care to never suspend a fiber while it owns any mutex.
+make sure you disable preemption (possibly by a local call to
+<code>call-with-blocked-asyncs</code>), and take care to never suspend a
+fiber while it owns any mutex.
 </p>
 <hr>
 <a name="Examples"></a>
@@ -1321,8 +1402,59 @@ implementation shipped with Guile, though it is not as
 battle-hardened.  See <a href="#Barriers">Barriers</a>, as well, for things that need
 improving on the Guile side of things.
 </p>
+<p>The fibers web server backend is an interesting case because it uses
+channels to invert the inversion-of-control imposed on the backend by
+the web server framework.  The web server wants the backend to provide
+&ldquo;read-request&rdquo; and &ldquo;write-response&rdquo; callbacks, whereas in fibers
+we usually want to run dedicated REPL-like fibers over the client
+sockets.  The fibers backend enables this by passing a callback to the
+per-client loops:
+</p>
+<div class="example">
+<pre class="example">(define (have-request response-channel request body)
+  (put-message request-channel
+               (vector response-channel request body))
+  (match (get-message response-channel)
+    (#(response body)
+     (values response body))))
+(let loop ()
+  (match (accept socket)
+    ((client . sockaddr)
+     ;; ...
+     (spawn-fiber (lambda () (client-loop client have-request))
+                  #:parallel? #t)
+     (loop))))
+</pre></div>
 
+<p>From the perspective of the <code>client-loop</code> fiber,
+<code>have-request</code> is a normal function that takes a request and
+returns a response, and the <code>client-loop</code> fiber is in control.
+But from the perspective of the web server, the <code>server-read</code> and
+<code>server-write</code> callbacks are straightforward and idiomatic too:
+</p>
+<div class="example">
+<pre class="example">(define (server-read server)
+  (match (get-message (server-request-channel server))
+    (#(response-channel request body)
+     (let ((client response-channel))
+       (values client request body)))))
 
+(define (server-write server client response body)
+  (let ((response-channel client))
+    (put-message response-channel (vector response body)))
+  (values))
+</pre></div>
+
+<p>This takes advantage of the fact that we can use <code>get-message</code>,
+<code>put-message</code>, and other CML operations both inside and outside
+of fibers, and it mostly just does the right thing.
+</p>
+<p>Note also the <code>#:parallel? #t</code> on the <code>spawn-fiber</code>
+invocation.  The natural unit of parallelism in a web server is the
+request (or the client), so it&rsquo;s at this point that we introduce work
+sharing to our system, allowing us to naturally take advantage of
+multiple cores on our server.
+</p>
 <hr>
 <a name="Status"></a>
 <div class="header">
