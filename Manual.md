@@ -13,8 +13,8 @@ Next: <a href="#Introduction" accesskey="n" rel="next">Introduction</a>, Up: <a 
 <h1 class="top">Fibers</h1>
 
 
-<p>This manual is for Fibers (version 0.5.0, updated
-19 January 2016)
+<p>This manual is for Fibers (version 1.0.0, updated
+18 February 2016)
 </p>
 <p>Copyright 2016-2017 Andy Wingo
 </p>
@@ -374,11 +374,6 @@ fully cooperative scheduling model.
 <p>To enable expressive cross-kernel-thread communications, channel sends
 and receives are atomic and thread-safe.
 </p>
-<p>To start scheduling fibers, user code will typically create a
-scheduler, instate it on the thread, add some fibers, then run the
-scheduler.  That call to run the scheduler will only return when there
-there are no more fibers waiting to be scheduled.
-</p>
 <hr>
 <a name="Parallelism"></a>
 <div class="header">
@@ -429,6 +424,30 @@ experimenting and finding not only a good default algorithm, but also
 a library that you can use to find your own local maximum in the
 scheduling space.
 </p>
+<p>As far as performance goes, we have found that computationally
+intensive tasks parallelize rather well.  Expect near-linear speedup
+as you make more cores available to fibers.
+</p>
+<p>On the other hand, although allocation rate improves with additional
+cores, it currently does not scale linearly, and works best when all
+cores are on the same NUMA node.  This is due to details about how
+Guile manages its memory.
+</p>
+<p>In general there may be many bottlenecks that originate in Guile,
+Fibers, and in your application, and these bottlenecks constrain the
+ability of an application to scale linearly.
+</p>
+<p>Probably the best way to know if Fibers scales appropriately for your
+use case is to make some experiments.  To restrict the set of cores
+available to Guile, run Guile from within <code>taskset -c</code>.  See
+<code>taskset</code>&rsquo;s manual page.  For machines with multiple sockets you
+will probably want to use <code>numactl --membind</code> as well.  Then to
+test scalability on your machine, run <code>./env guile
+tests/speedup.scm</code> from within your Fibers build directory, or
+benchmark your application directly.  In time we should be able to
+develop some diagnostic facilities to help the Fibers user determine
+where a scaling bottleneck is in their application.
+</p>
 <hr>
 <a name="Reference"></a>
 <div class="header">
@@ -451,9 +470,11 @@ of operations for channels and timers, and an internals interface.
 </td></tr>
 <tr><td align="left" valign="top">&bull; <a href="#Timers" accesskey="4">Timers</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Operations on time.
 </td></tr>
-<tr><td align="left" valign="top">&bull; <a href="#REPL-Commands" accesskey="5">REPL Commands</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Experimenting with Fibers at the console.
+<tr><td align="left" valign="top">&bull; <a href="#Conditions" accesskey="5">Conditions</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Waiting for simple state changes.
 </td></tr>
-<tr><td align="left" valign="top">&bull; <a href="#Internals" accesskey="6">Internals</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Scheduler and fiber objects and operations.
+<tr><td align="left" valign="top">&bull; <a href="#REPL-Commands" accesskey="6">REPL Commands</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Experimenting with Fibers at the console.
+</td></tr>
+<tr><td align="left" valign="top">&bull; <a href="#Internals" accesskey="7">Internals</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Scheduler and fiber objects and operations.
 </td></tr>
 </table>
 
@@ -477,10 +498,10 @@ import the <code>(fibers)</code> module:
 thread, use <code>run-fibers</code>.
 </p>
 <dl>
-<dt><a name="index-run_002dfibers"></a>Function: <strong>run-fibers</strong> <em>[init-thunk=<code>#f</code>]        [#:install-suspendable-ports?=<code>#t</code>]        [#:scheduler=<code>#f</code>]        [#:parallelism=<code>(current-processor-count)</code>]        [#:cpus=<code>(getaffinity 0)</code>]        [#:hz=100]</em></dt>
+<dt><a name="index-run_002dfibers"></a>Function: <strong>run-fibers</strong> <em>[init-thunk=<code>#f</code>]        [#:install-suspendable-ports?=<code>#t</code>]        [#:scheduler=<code>#f</code>]        [#:parallelism=<code>(current-processor-count)</code>]        [#:cpus=<code>(getaffinity 0)</code>]        [#:hz=<code>100</code>] [#:drain?=<code>#f</code>]</em></dt>
 <dd><p>Run <var>init-thunk</var> within a fiber in a fresh scheduler, blocking
-until the scheduler has no more runnable fibers.  Return the value(s)
-returned by the call to <var>init-thunk</var>.
+until <var>init-thunk</var> returns.  Return the value(s) returned by the
+call to <var>init-thunk</var>.
 </p>
 <p>For example:
 </p><div class="example">
@@ -506,6 +527,10 @@ pre-existing scheduler (because you used the internals interface to
 create one), you can pass it to <code>run-fibers</code> using the
 <code>#:scheduler</code> keyword argument.  In that case the scheduler will
 not be destroyed when <code>run-fibers</code> finishes.
+</p>
+<p><code>run-fibers</code> will return when the <var>init-thunk</var> call returns.
+To make it additionally wait until there are no more runnable fibers
+or pending timeouts, specify the <code>#:drain? #t</code> keyword argument.
 </p>
 <p>If <code>run-fibers</code> creates a scheduler on your behalf, it will
 arrange for a number of &ldquo;peer&rdquo; schedulers to also be created, up to
@@ -688,12 +713,12 @@ between fibers on different kernel threads.
 <a name="Timers"></a>
 <div class="header">
 <p>
-Next: <a href="#REPL-Commands" accesskey="n" rel="next">REPL Commands</a>, Previous: <a href="#Channels" accesskey="p" rel="prev">Channels</a>, Up: <a href="#Reference" accesskey="u" rel="up">Reference</a> &nbsp; </p>
+Next: <a href="#Conditions" accesskey="n" rel="next">Conditions</a>, Previous: <a href="#Channels" accesskey="p" rel="prev">Channels</a>, Up: <a href="#Reference" accesskey="u" rel="up">Reference</a> &nbsp; </p>
 </div>
 <a name="Timers-1"></a>
 <h3 class="section">2.4 Timers</h3>
 
-<p>Timers are a kind of operation that, you guessed it, let you wait
+<p>Timers are a kind of operation that, you guessed it, let you sleep
 until a certain time.
 </p>
 <div class="example">
@@ -701,7 +726,7 @@ until a certain time.
 </pre></div>
 
 <dl>
-<dt><a name="index-wait_002doperation"></a>Function: <strong>wait-operation</strong> <em>seconds</em></dt>
+<dt><a name="index-sleep_002doperation"></a>Function: <strong>sleep-operation</strong> <em>seconds</em></dt>
 <dd><p>Make an operation that will succeed with no values when <var>seconds</var>
 have elapsed.
 </p></dd></dl>
@@ -720,13 +745,56 @@ elapsed.
 </p></dd></dl>
 
 <hr>
+<a name="Conditions"></a>
+<div class="header">
+<p>
+Next: <a href="#REPL-Commands" accesskey="n" rel="next">REPL Commands</a>, Previous: <a href="#Timers" accesskey="p" rel="prev">Timers</a>, Up: <a href="#Reference" accesskey="u" rel="up">Reference</a> &nbsp; </p>
+</div>
+<a name="Conditions-1"></a>
+<h3 class="section">2.5 Conditions</h3>
+
+<p>Condition variables are a simple one-bit form of concurrent
+communication.  A condition variable has two states: it starts in the
+<em>unsignalled</em> state and later may transition to the
+<em>signalled</em> state.  When a condition becomes signalled, any
+associated waiting operations complete.
+</p>
+<div class="example">
+<pre class="example">(use-modules (fibers contitions))
+</pre></div>
+
+<dl>
+<dt><a name="index-make_002dcondition"></a>Function: <strong>make-condition</strong></dt>
+<dd><p>Make a new condition variable.
+</p></dd></dl>
+
+<dl>
+<dt><a name="index-condition_003f"></a>Function: <strong>condition?</strong> <em>obj</em></dt>
+<dd><p>Return <code>#t</code> if <var>obj</var> is a condition variable, or <code>#f</code>
+otherwise.
+</p></dd></dl>
+
+<dl>
+<dt><a name="index-wait_002doperation"></a>Function: <strong>wait-operation</strong> <em>cvar</em></dt>
+<dd><p>Make an operation that will succeed with no values when <var>cvar</var>
+becomes signalled.
+</p></dd></dl>
+
+<dl>
+<dt><a name="index-wait"></a>Function: <strong>wait</strong> <em>cvar</em></dt>
+<dd><p>Block the calling fiber or kernel thread until <var>cvar</var> becomes
+signalled.  Equivalent to <code>(perform-operation (wait-operation
+cvar))</code>.
+</p></dd></dl>
+
+<hr>
 <a name="REPL-Commands"></a>
 <div class="header">
 <p>
-Next: <a href="#Internals" accesskey="n" rel="next">Internals</a>, Previous: <a href="#Timers" accesskey="p" rel="prev">Timers</a>, Up: <a href="#Reference" accesskey="u" rel="up">Reference</a> &nbsp; </p>
+Next: <a href="#Internals" accesskey="n" rel="next">Internals</a>, Previous: <a href="#Conditions" accesskey="p" rel="prev">Conditions</a>, Up: <a href="#Reference" accesskey="u" rel="up">Reference</a> &nbsp; </p>
 </div>
 <a name="REPL-Commands-1"></a>
-<h3 class="section">2.5 REPL Commands</h3>
+<h3 class="section">2.6 REPL Commands</h3>
 
 <p>Fibers implements some basic extensions to the Guile command-line
 interface (its Read-Eval-Print Loop, or the REPL).  Prefix these
@@ -774,7 +842,7 @@ fiber will be spawned on the given scheduler.
 Previous: <a href="#REPL-Commands" accesskey="p" rel="prev">REPL Commands</a>, Up: <a href="#Reference" accesskey="u" rel="up">Reference</a> &nbsp; </p>
 </div>
 <a name="Internals-1"></a>
-<h3 class="section">2.6 Internals</h3>
+<h3 class="section">2.7 Internals</h3>
 
 <p>These internal interfaces are a bit dangerous, in the sense that if
 they are used wrongly, they can corrupt the state of your program.
@@ -825,6 +893,12 @@ if it is not currently running.
 <dt><a name="index-choose_002dparallel_002dscheduler"></a>Function: <strong>choose-parallel-scheduler</strong> <em>sched</em></dt>
 <dd><p>Return a random scheduler from <var>sched</var>&rsquo;s peer set.  Note that
 <var>sched</var>&rsquo;s peer set includes <var>sched</var> itself.
+</p></dd></dl>
+
+<dl>
+<dt><a name="index-scheduler_002dwork_002dpending_003f"></a>Function: <strong>scheduler-work-pending?</strong> <em>sched</em></dt>
+<dd><p>Return <code>#t</code> if <var>sched</var> has any work pending: any runnable
+fibers or any pending timeouts.
 </p></dd></dl>
 
 <dl>
@@ -1193,7 +1267,9 @@ Next: <a href="#Status" accesskey="n" rel="next">Status</a>, Previous: <a href="
 </td></tr>
 <tr><td align="left" valign="top">&bull; <a href="#Memcached" accesskey="2">Memcached</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">A simple memcached server and client.
 </td></tr>
-<tr><td align="left" valign="top">&bull; <a href="#Web-Server" accesskey="3">Web Server</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Guile&rsquo;s non-blocking web server.
+<tr><td align="left" valign="top">&bull; <a href="#Web-Server-Backend" accesskey="3">Web Server Backend</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">A backend for Guile&rsquo;s web server.
+</td></tr>
+<tr><td align="left" valign="top">&bull; <a href="#Concurrent-Web-Server" accesskey="4">Concurrent Web Server</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">A more concurrent web server.
 </td></tr>
 </table>
 
@@ -1246,21 +1322,17 @@ user that connects.  This file can be found in
 </pre></div>
 
 <p>Up to here, all good.  Perhaps we should look at how to open a socket;
-here are a couple helpers that appear often in applications that use
+here&rsquo;s a couple helper that appears often in applications that use
 suspendable ports.  See <a href="http://www.gnu.org/software/guile/manual/guile.html#Non_002dBlocking-I_002fO">Non-Blocking I/O</a> in <cite>Guile
 Reference Manual</cite>, for full details.
 </p>
 <div class="example">
-<pre class="example">(define (set-nonblocking! port)
-  (fcntl port F_SETFL (logior O_NONBLOCK (fcntl port F_GETFL)))
-  (setvbuf port 'block 1024))
-
-(define (make-default-socket family addr port)
+<pre class="example">(define (make-default-socket family addr port)
   (let ((sock (socket PF_INET SOCK_STREAM 0)))
     (setsockopt sock SOL_SOCKET SO_REUSEADDR 1)
     (fcntl sock F_SETFD FD_CLOEXEC)
+    (fcntl sock F_SETFL (logior O_NONBLOCK (fcntl sock F_GETFL)))
     (bind sock family addr port)
-    (set-nonblocking! sock)
     sock))
 </pre></div>
 
@@ -1271,11 +1343,8 @@ new connections, forking off a fiber for each connection:
 <div class="example">
 <pre class="example">(define (socket-loop socket store)
   (let loop ()
-    (match (accept socket)
+    (match (accept socket SOCK_NONBLOCK)
       ((client . addr)
-       (set-nonblocking! client)
-       ;; Disable Nagle's algorithm.  We buffer ourselves.
-       (setsockopt client IPPROTO_TCP TCP_NODELAY 0)
        (spawn-fiber (lambda () (client-loop client addr store)))
        (loop)))))
 </pre></div>
@@ -1284,6 +1353,9 @@ new connections, forking off a fiber for each connection:
 </p>
 <div class="example">
 <pre class="example">(define (client-loop port addr store)
+  (setvbuf port 'block 1024)
+  ;; Disable Nagle's algorithm.  We buffer ourselves.
+  (setsockopt port IPPROTO_TCP TCP_NODELAY 1)
   (let loop ()
     ;; TODO: Restrict read-line to 512 chars.
     (let ((line (read-line port)))
@@ -1337,9 +1409,9 @@ this:
 <div class="example">
 <pre class="example">$ time ./env guile examples/ping-client.scm 1000 100
 
-real	0m2.478s
-user	0m1.632s
-sys	0m0.552s
+real	0m2.333s
+user	0m3.240s
+sys	0m0.796s
 </pre></div>
 
 <p>That&rsquo;s a throughput of somewhere around 40000 fiber switches per
@@ -1349,7 +1421,7 @@ second on each side, which is none too shabby.
 <a name="Memcached"></a>
 <div class="header">
 <p>
-Next: <a href="#Web-Server" accesskey="n" rel="next">Web Server</a>, Previous: <a href="#Ping" accesskey="p" rel="prev">Ping</a>, Up: <a href="#Examples" accesskey="u" rel="up">Examples</a> &nbsp; </p>
+Next: <a href="#Web-Server-Backend" accesskey="n" rel="next">Web Server Backend</a>, Previous: <a href="#Ping" accesskey="p" rel="prev">Ping</a>, Up: <a href="#Examples" accesskey="u" rel="up">Examples</a> &nbsp; </p>
 </div>
 <a name="Memcached-1"></a>
 <h3 class="section">4.2 Memcached</h3>
@@ -1366,26 +1438,32 @@ server and client.  Run the server like this:
 <div class="example">
 <pre class="example">$ time ./env guile examples/memcached-client.scm 1000 100
 
-real	0m8.399s
-user	0m6.492s
-sys	0m1.456s
+real	0m6.343s
+user	0m9.868s
+sys	0m1.808s
 </pre></div>
 
-<p>Here we see a throughput of around 12000 puts plus 12000 gets per
-second; pretty good for a basic implementation.
+<p>Here we see a throughput of around 16000 puts plus 16000 gets per
+second on this 2-core, 2-thread-per-core machine; pretty OK for a
+basic implementation.
 </p>
 <hr>
-<a name="Web-Server"></a>
+<a name="Web-Server-Backend"></a>
 <div class="header">
 <p>
-Previous: <a href="#Memcached" accesskey="p" rel="prev">Memcached</a>, Up: <a href="#Examples" accesskey="u" rel="up">Examples</a> &nbsp; </p>
+Next: <a href="#Concurrent-Web-Server" accesskey="n" rel="next">Concurrent Web Server</a>, Previous: <a href="#Memcached" accesskey="p" rel="prev">Memcached</a>, Up: <a href="#Examples" accesskey="u" rel="up">Examples</a> &nbsp; </p>
 </div>
-<a name="Web-Server-1"></a>
-<h3 class="section">4.3 Web Server</h3>
+<a name="Web-Server-Backend-1"></a>
+<h3 class="section">4.3 Web Server Backend</h3>
 
 <p>Fibers includes a &ldquo;backend&rdquo; for Guile&rsquo;s built-in web server that
-uses fibers.  To run a web server that serves each client from fibers,
-specify the <code>fibers</code> backend when running your web server:
+uses non-blocking fibers to read requests and write responses.  Fibers
+also includes a standalone web server that uses Guile&rsquo;s HTTP
+facilities, but not its web server framework.  See <a href="#Concurrent-Web-Server">Concurrent Web Server</a>, for more on the standalone web server.
+</p>
+<p>To run a web server that serves each client from
+fibers, specify the <code>fibers</code> backend when running your web
+server:
 </p>
 <div class="example">
 <pre class="example">(use-modules (web server))
@@ -1397,10 +1475,9 @@ specify the <code>fibers</code> backend when running your web server:
 (run-server handler 'fibers)
 </pre></div>
 
-<p>Performance seems to be on par with the standard web server backend
+<p>Performance seems to be about 60% of the standard web server backend
 implementation shipped with Guile, though it is not as
-battle-hardened.  See <a href="#Barriers">Barriers</a>, as well, for things that need
-improving on the Guile side of things.
+battle-hardened.
 </p>
 <p>The fibers web server backend is an interesting case because it uses
 channels to invert the inversion-of-control imposed on the backend by
@@ -1418,7 +1495,7 @@ per-client loops:
     (#(response body)
      (values response body))))
 (let loop ()
-  (match (accept socket)
+  (match (accept socket SOCK_NONBLOCK)
     ((client . sockaddr)
      ;; ...
      (spawn-fiber (lambda () (client-loop client have-request))
@@ -1456,6 +1533,44 @@ sharing to our system, allowing us to naturally take advantage of
 multiple cores on our server.
 </p>
 <hr>
+<a name="Concurrent-Web-Server"></a>
+<div class="header">
+<p>
+Previous: <a href="#Web-Server-Backend" accesskey="p" rel="prev">Web Server Backend</a>, Up: <a href="#Examples" accesskey="u" rel="up">Examples</a> &nbsp; </p>
+</div>
+<a name="Concurrent-Web-Server-1"></a>
+<h3 class="section">4.4 Concurrent Web Server</h3>
+
+<p>Guile&rsquo;s web server framework single-threads all web request handling.
+The handler procedure can be passed a number of additional &ldquo;state&rdquo;
+arguments, and is expected to return a corresponding number of
+additional values to use as the next state.  This is sometimes what
+you want, but it does limit concurrency; instead it would be nice to
+be able to not only the input and output running concurrently, but
+also handlers too.
+</p>
+<p>For this reason, Fibers includes a simple standalone web server that
+uses Guile&rsquo;s Guile&rsquo;s HTTP facilities, but not its web server
+framework.  To run a standalone web server, use the <code>(fibers web
+server)</code> module:
+</p>
+<div class="example">
+<pre class="example">(use-modules (fibers web server))
+
+(define (handler request body)
+  (values '((content-type . (text/plain)))
+          &quot;Hello, World!&quot;))
+
+(run-server handler)
+</pre></div>
+
+<p>Compared to the Fibers web server backend (see <a href="#Web-Server-Backend">Web Server Backend</a>), using the standalone fibers web server enables more
+parallelism, as the handlers can run in parallel when you have
+multiple cores.  Single-core performance of the standalone server is
+slightly better than the web server backend, and unlike the backend it
+scales with the number of cores available.
+</p>
+<hr>
 <a name="Status"></a>
 <div class="header">
 <p>
@@ -1464,14 +1579,11 @@ Previous: <a href="#Examples" accesskey="p" rel="prev">Examples</a>, Up: <a href
 <a name="Project-status"></a>
 <h2 class="chapter">5 Project status</h2>
 
-<p>It&rsquo;s early days.  At the time of this writing, no one uses fibers in
-production that we are aware of.  Should you be the first?  Well
-maybe, if you feel like you understand the implementation, are
-prepared to debug, and have some time on your hands.  Otherwise
-probably it&rsquo;s better to wait.
-</p>
-<p>See the <code>TODO.md</code> file in the repository for a current list of
-to-do items.
+<p>Fibers is feature-complete and ready to go!  It&rsquo;s early days but
+things are solid enough to say without embarrassment or misgiving that
+Guile now has a solid concurrency story.  Use fibers, incorporate it
+directly into your project, fork it, improve it: what happens now is
+up to you.  Happy hacking and godspeed!
 </p>
 
 <div class="footnote">
