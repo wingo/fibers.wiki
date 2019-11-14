@@ -760,7 +760,7 @@ communication.  A condition variable has two states: it starts in the
 associated waiting operations complete.
 </p>
 <div class="example">
-<pre class="example">(use-modules (fibers contitions))
+<pre class="example">(use-modules (fibers conditions))
 </pre></div>
 
 <dl>
