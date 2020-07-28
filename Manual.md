@@ -510,7 +510,8 @@ call to <var>init-thunk</var>.
 
 (run-fibers
  (lambda ()
-   (spawn-fiber (lambda () (display &quot;hey!\n&quot;)))))
+   (spawn-fiber (lambda () (display &quot;hey!\n&quot;))))
+ #:drain? #t)
 -| hey!
 </pre></div>
 
