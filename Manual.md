@@ -1,22 +1,11 @@
-<h1 class="settitle" align="center">Fibers</h1>
+<div class="top" id="Top">
+<span id="Fibers"></span><h1 class="top">Fibers</h1>
 
 
-
-
-
-<a name="Top"></a>
-<div class="header">
-<p>
-Next: <a href="#Introduction" accesskey="n" rel="next">Introduction</a>, Up: <a href="dir.html#Top" accesskey="u" rel="up">(dir)</a> &nbsp; </p>
-</div>
-<a name="Fibers"></a>
-<h1 class="top">Fibers</h1>
-
-
-<p>This manual is for Fibers (version 1.0.0, updated
-18 February 2016)
+<p>This manual is for Fibers (version 1.1.0, updated
+31 January 2022)
 </p>
-<p>Copyright 2016-2017 Andy Wingo
+<p>Copyright 2016-2022 Andy Wingo
 </p>
 <blockquote>
 <p>Permission is granted to copy, distribute and/or modify this document
@@ -25,49 +14,38 @@ any later version published by the Free Software Foundation; with no
 Invariant Sections, no Front-Cover Texts, and no Back-Cover Texts.
 </p></blockquote>
 
-<table class="menu" border="0" cellspacing="0">
-<tr><td align="left" valign="top">&bull; <a href="#Introduction" accesskey="1">Introduction</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">What&rsquo;s this all about?
-</td></tr>
-<tr><td align="left" valign="top">&bull; <a href="#Reference" accesskey="2">Reference</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">API reference.
-</td></tr>
-<tr><td align="left" valign="top">&bull; <a href="#Pitfalls" accesskey="3">Pitfalls</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Stay on the happy path.
-</td></tr>
-<tr><td align="left" valign="top">&bull; <a href="#Examples" accesskey="4">Examples</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Starting points for a hack.
-</td></tr>
-<tr><td align="left" valign="top">&bull; <a href="#Status" accesskey="5">Status</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Fibers is a work in progress.
-</td></tr>
-</table>
 
 
-
+<ul class="section-toc">
+<li><a href="#Introduction" accesskey="1">Introduction</a></li>
+<li><a href="#Reference" accesskey="2">API reference</a></li>
+<li><a href="#Pitfalls" accesskey="3">Pitfalls</a></li>
+<li><a href="#Examples" accesskey="4">Examples</a></li>
+<li><a href="#Status" accesskey="5">Project status</a></li>
+</ul>
 <hr>
-<a name="Introduction"></a>
+<div class="chapter" id="Introduction">
 <div class="header">
 <p>
-Next: <a href="#Reference" accesskey="n" rel="next">Reference</a>, Previous: <a href="#Top" accesskey="p" rel="prev">Top</a>, Up: <a href="#Top" accesskey="u" rel="up">Top</a> &nbsp; </p>
+Next: <a href="#Reference" accesskey="n" rel="next">API reference</a>, Previous: <a href="#Top" accesskey="p" rel="prev">Fibers</a>, Up: <a href="#Top" accesskey="u" rel="up">Fibers</a> &nbsp; </p>
 </div>
-<a name="Introduction-1"></a>
-<h2 class="chapter">1 Introduction</h2>
+<span id="Introduction-1"></span><h2 class="chapter">1 Introduction</h2>
 
 <p>Fibers is a facility for lightweight concurrency in Guile.
 </p>
-<table class="menu" border="0" cellspacing="0">
-<tr><td align="left" valign="top">&bull; <a href="#Context" accesskey="1">Context</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">How do other systems handle concurrency?
-</td></tr>
-<tr><td align="left" valign="top">&bull; <a href="#Design" accesskey="2">Design</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Fibers&rsquo; point in the design space.
-</td></tr>
-<tr><td align="left" valign="top">&bull; <a href="#Parallelism" accesskey="3">Parallelism</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Faster throughput via more cores.
-</td></tr>
-</table>
 
+<ul class="section-toc">
+<li><a href="#Context" accesskey="1">A brief history of language facilities for concurrency</a></li>
+<li><a href="#Design" accesskey="2">Fibers design</a></li>
+<li><a href="#Parallelism" accesskey="3">Parallelism</a></li>
+</ul>
 <hr>
-<a name="Context"></a>
+<div class="section" id="Context">
 <div class="header">
 <p>
-Next: <a href="#Design" accesskey="n" rel="next">Design</a>, Up: <a href="#Introduction" accesskey="u" rel="up">Introduction</a> &nbsp; </p>
+Next: <a href="#Design" accesskey="n" rel="next">Fibers design</a>, Up: <a href="#Introduction" accesskey="u" rel="up">Introduction</a> &nbsp; </p>
 </div>
-<a name="A-brief-history-of-language-facilities-for-concurrency"></a>
-<h3 class="section">1.1 A brief history of language facilities for concurrency</h3>
+<span id="A-brief-history-of-language-facilities-for-concurrency"></span><h3 class="section">1.1 A brief history of language facilities for concurrency</h3>
 
 <p>Modern machines have the raw capability to serve hundreds of thousands
 of simultaneous long-lived connections, but it&rsquo;s often hard to manage
@@ -91,7 +69,7 @@ socket.
 </p>
 <p>Building a network service with a callback-oriented concurrency system
 means breaking the program into little chunks that can run without
-blocking.  Whereever a program could block, instead of just continuing
+blocking.  Wherever a program could block, instead of just continuing
 the program, you register a callback.  Unfortunately this requirement
 permeates the program, from top to bottom: you always pay the mental
 cost of inverting your program&rsquo;s control flow by turning it into
@@ -186,7 +164,7 @@ mailbox will &ldquo;block&rdquo;, from its perspective.  In the meantime the
 system will run other processes.  Message sends never block, oddly;
 instead, sending to a process with many messages pending makes it more
 likely that Erlang will pre-empt the sending process.  It&rsquo;s a strange
-tradeoff, but it makes sense when you realize that Erlang was designed
+trade off, but it makes sense when you realize that Erlang was designed
 for network transparency: the same message send/receive interface can
 be used to send messages to processes on remote machines as well.
 </p>
@@ -245,7 +223,7 @@ explicit buffer thread.
 </p>
 <p>Whether to buffer or not to buffer is a tricky choice.  It&rsquo;s possible
 to implement singly-buffered channels in a system like Erlang via an
-explicit send/acknowlege protocol, though it seems difficult to
+explicit send/acknowledge protocol, though it seems difficult to
 implement completely unbuffered channels.  As we mentioned, it&rsquo;s
 possible to add buffering to an unbuffered system by the introduction
 of explicit buffer threads.  In the end though in Fibers we follow
@@ -270,11 +248,11 @@ and continuations, but that becomes unwieldy.
 is the main idea of a CSP-derived system called &ldquo;Concurrent ML&rdquo;
 (CML).  Originally implemented as a library on top of Standard ML of
 New Jersey by John Reppy, CML provides this abstraction, which in
-Fibers is called an <em>operation</em><a name="DOCF1" href="#FOOT1"><sup>1</sup></a>.  Calling
+Fibers is called an <em>operation</em><a id="DOCF1" href="#FOOT1"><sup>1</sup></a>.  Calling
 <code>send-operation</code> on a channel returns an operation, which is just
 a value.  Operations are like closures in a way; a closure wraps up
 code in its environment, which can be later called many times or not
-at all.  Operations likewise can be <em>performed</em><a name="DOCF2" href="#FOOT2"><sup>2</sup></a> many times or not at all; performing an operation
+at all.  Operations likewise can be <em>performed</em><a id="DOCF2" href="#FOOT2"><sup>2</sup></a> many times or not at all; performing an operation
 is like calling a function.  The interesting part is that you can
 compose operations via the <code>wrap-operation</code> and
 <code>choice-operation</code> combinators.  The former lets you bundle up an
@@ -291,13 +269,13 @@ operations types besides channel send and receive, for example
 timeouts and condition variables.
 </p>
 <hr>
-<a name="Design"></a>
+</div>
+<div class="section" id="Design">
 <div class="header">
 <p>
-Next: <a href="#Parallelism" accesskey="n" rel="next">Parallelism</a>, Previous: <a href="#Context" accesskey="p" rel="prev">Context</a>, Up: <a href="#Introduction" accesskey="u" rel="up">Introduction</a> &nbsp; </p>
+Next: <a href="#Parallelism" accesskey="n" rel="next">Parallelism</a>, Previous: <a href="#Context" accesskey="p" rel="prev">A brief history of language facilities for concurrency</a>, Up: <a href="#Introduction" accesskey="u" rel="up">Introduction</a> &nbsp; </p>
 </div>
-<a name="Fibers-design"></a>
-<h3 class="section">1.2 Fibers design</h3>
+<span id="Fibers-design"></span><h3 class="section">1.2 Fibers design</h3>
 
 <p>In Fibers, the unit of computation is the <em>fiber</em>, a lightweight
 thread managed by Guile.  A fiber communicates with the outside world
@@ -375,19 +353,19 @@ fully cooperative scheduling model.
 and receives are atomic and thread-safe.
 </p>
 <hr>
-<a name="Parallelism"></a>
+</div>
+<div class="section" id="Parallelism">
 <div class="header">
 <p>
-Previous: <a href="#Design" accesskey="p" rel="prev">Design</a>, Up: <a href="#Introduction" accesskey="u" rel="up">Introduction</a> &nbsp; </p>
+Previous: <a href="#Design" accesskey="p" rel="prev">Fibers design</a>, Up: <a href="#Introduction" accesskey="u" rel="up">Introduction</a> &nbsp; </p>
 </div>
-<a name="Parallelism-1"></a>
-<h3 class="section">1.3 Parallelism</h3>
+<span id="Parallelism-1"></span><h3 class="section">1.3 Parallelism</h3>
 
 <p>By default, Fibers will take advantage of all CPU cores available to
 it.  The degree of parallelism is controlled by the
 <code>#:parallelism</code> keyword argument to <code>run-fibers</code>, which
 defaults to <code>(current-processor-count)</code>.
-See <a href="http://www.gnu.org/software/guile/manual/guile.html#Threads">Threads</a> in <cite>Guile Reference Manual</cite>, for more
+See <a data-manual="guile.info" href="https://www.gnu.org/software/guile/manual/guile.html#Threads">Threads</a> in <cite>Guile Reference Manual</cite>, for more
 information on <code>current-processor-count</code>.  Pass a different
 argument to <code>#:parallelism</code> to choose a different degree of
 parallelism, for example <code>1</code> for single-threaded operation.  To
@@ -449,43 +427,36 @@ develop some diagnostic facilities to help the Fibers user determine
 where a scaling bottleneck is in their application.
 </p>
 <hr>
-<a name="Reference"></a>
+</div>
+</div>
+<div class="chapter" id="Reference">
 <div class="header">
 <p>
-Next: <a href="#Pitfalls" accesskey="n" rel="next">Pitfalls</a>, Previous: <a href="#Introduction" accesskey="p" rel="prev">Introduction</a>, Up: <a href="#Top" accesskey="u" rel="up">Top</a> &nbsp; </p>
+Next: <a href="#Pitfalls" accesskey="n" rel="next">Pitfalls</a>, Previous: <a href="#Introduction" accesskey="p" rel="prev">Introduction</a>, Up: <a href="#Top" accesskey="u" rel="up">Fibers</a> &nbsp; </p>
 </div>
-<a name="API-reference"></a>
-<h2 class="chapter">2 API reference</h2>
+<span id="API-reference"></span><h2 class="chapter">2 API reference</h2>
 
 <p>Fibers is a library built on Guile.  It consists of a public
 interface, base support for asynchronous operations, implementations
 of operations for channels and timers, and an internals interface.
 </p>
-<table class="menu" border="0" cellspacing="0">
-<tr><td align="left" valign="top">&bull; <a href="#Using-Fibers" accesskey="1">Using Fibers</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">User-facing interface to fibers
-</td></tr>
-<tr><td align="left" valign="top">&bull; <a href="#Operations" accesskey="2">Operations</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Composable abstractions for concurrency.
-</td></tr>
-<tr><td align="left" valign="top">&bull; <a href="#Channels" accesskey="3">Channels</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Share memory by communicating.
-</td></tr>
-<tr><td align="left" valign="top">&bull; <a href="#Timers" accesskey="4">Timers</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Operations on time.
-</td></tr>
-<tr><td align="left" valign="top">&bull; <a href="#Conditions" accesskey="5">Conditions</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Waiting for simple state changes.
-</td></tr>
-<tr><td align="left" valign="top">&bull; <a href="#REPL-Commands" accesskey="6">REPL Commands</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Experimenting with Fibers at the console.
-</td></tr>
-<tr><td align="left" valign="top">&bull; <a href="#Internals" accesskey="7">Internals</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Scheduler and fiber objects and operations.
-</td></tr>
-</table>
 
+<ul class="section-toc">
+<li><a href="#Using-Fibers" accesskey="1">Using Fibers</a></li>
+<li><a href="#Operations" accesskey="2">Operations</a></li>
+<li><a href="#Channels" accesskey="3">Channels</a></li>
+<li><a href="#Timers" accesskey="4">Timers</a></li>
+<li><a href="#Conditions" accesskey="5">Conditions</a></li>
+<li><a href="#REPL-Commands" accesskey="6">REPL Commands</a></li>
+<li><a href="#Schedulers-and-Tasks" accesskey="7">Schedulers and Tasks</a></li>
+</ul>
 <hr>
-<a name="Using-Fibers"></a>
+<div class="section" id="Using-Fibers">
 <div class="header">
 <p>
-Next: <a href="#Operations" accesskey="n" rel="next">Operations</a>, Up: <a href="#Reference" accesskey="u" rel="up">Reference</a> &nbsp; </p>
+Next: <a href="#Operations" accesskey="n" rel="next">Operations</a>, Up: <a href="#Reference" accesskey="u" rel="up">API reference</a> &nbsp; </p>
 </div>
-<a name="Using-Fibers-1"></a>
-<h3 class="section">2.1 Using Fibers</h3>
+<span id="Using-Fibers-1"></span><h3 class="section">2.1 Using Fibers</h3>
 
 <p>The public interface of fibers right now is quite minimal.  To use it,
 import the <code>(fibers)</code> module:
@@ -497,8 +468,8 @@ import the <code>(fibers)</code> module:
 <p>To create a new fibers scheduler and run it in the current Guile
 thread, use <code>run-fibers</code>.
 </p>
-<dl>
-<dt><a name="index-run_002dfibers"></a>Function: <strong>run-fibers</strong> <em>[init-thunk=<code>#f</code>]        [#:install-suspendable-ports?=<code>#t</code>]        [#:scheduler=<code>#f</code>]        [#:parallelism=<code>(current-processor-count)</code>]        [#:cpus=<code>(getaffinity 0)</code>]        [#:hz=<code>100</code>] [#:drain?=<code>#f</code>]</em></dt>
+<dl class="def">
+<dt id="index-run_002dfibers"><span class="category">Function: </span><span><strong>run-fibers</strong> <em>[init-thunk=<code>#f</code>]        [#:install-suspendable-ports?=<code>#t</code>]        [#:scheduler=<code>#f</code>]        [#:parallelism=<code>(current-processor-count)</code>]        [#:cpus=<code>(getaffinity 0)</code>]        [#:hz=<code>100</code>] [#:drain?=<code>#f</code>]</em><a href='#index-run_002dfibers' class='copiable-anchor'> &para;</a></span></dt>
 <dd><p>Run <var>init-thunk</var> within a fiber in a fresh scheduler, blocking
 until <var>init-thunk</var> returns.  Return the value(s) returned by the
 call to <var>init-thunk</var>.
@@ -517,17 +488,17 @@ call to <var>init-thunk</var>.
 
 <p>Calling <code>run-fibers</code> will ensure that Guile&rsquo;s port implementation
 allows fibers to suspend if a read or a write on a port would block.
-See <a href="http://www.gnu.org/software/guile/manual/guile.html#Non_002dBlocking-I_002fO">Non-Blocking I/O</a> in <cite>Guile Reference Manual</cite>, for more
+See <a data-manual="guile.info" href="https://www.gnu.org/software/guile/manual/guile.html#Non_002dBlocking-I_002fO">Non-Blocking I/O</a> in <cite>Guile Reference Manual</cite>, for more
 details on suspendable ports.  If for some reason you want port reads
 or writes to prevent other fibers from running, pass <code>#f</code> as the
 <code>#:install-suspendable-ports?</code> keyword argument.
 </p>
 <p>By default, <code>run-fibers</code> will create a fresh scheduler, and
 destroy it after <code>run-fibers</code> finishes.  If you happen to have a
-pre-existing scheduler (because you used the internals interface to
-create one), you can pass it to <code>run-fibers</code> using the
-<code>#:scheduler</code> keyword argument.  In that case the scheduler will
-not be destroyed when <code>run-fibers</code> finishes.
+pre-existing scheduler (because you used the low-level scheduler
+interface to create one), you can pass it to <code>run-fibers</code> using
+the <code>#:scheduler</code> keyword argument.  In that case the scheduler
+will not be destroyed when <code>run-fibers</code> finishes.
 </p>
 <p><code>run-fibers</code> will return when the <var>init-thunk</var> call returns.
 To make it additionally wait until there are no more runnable fibers
@@ -548,16 +519,16 @@ for <var>hz</var> to disable preemption, effectively making scheduling
 fully cooperative.
 </p></dd></dl>
 
-<dl>
-<dt><a name="index-spawn_002dfiber"></a>Function: <strong>spawn-fiber</strong> <em>thunk [scheduler=<code>(require-current-scheduler)</code>]        [#:parallel?=<code>#f</code>]</em></dt>
+<dl class="def">
+<dt id="index-spawn_002dfiber"><span class="category">Function: </span><span><strong>spawn-fiber</strong> <em>thunk [scheduler=<code>(require-current-scheduler)</code>]        [#:parallel?=<code>#f</code>]</em><a href='#index-spawn_002dfiber' class='copiable-anchor'> &para;</a></span></dt>
 <dd><p>Spawn a new fiber that will run <var>thunk</var>.  Return the new fiber.
 The new fiber will run concurrently with other fibers.
 </p>
 <p>The fiber will be added to the current scheduler, which is usually
 what you want.  It&rsquo;s also possible to spawn the fiber on a specific
 scheduler, which is useful to ensure that the fiber runs on a
-different kernel thread.  In that case, pass the <code>#:scheduler</code>
-keyword argument.
+different kernel thread.  In that case, pass the optional
+<code>scheduler</code> argument.
 </p>
 <p>If <var>parallel?</var> is true, the fiber will be started not
 (necessarily) on <var>scheduler</var>, but on a random member of the peer
@@ -570,14 +541,8 @@ state) in place when <code>spawn-fiber</code> is called.  Any
 fluid or parameter bindings outside the fiber.
 </p></dd></dl>
 
-<dl>
-<dt><a name="index-current_002dfiber"></a>Function: <strong>current-fiber</strong></dt>
-<dd><p>Return the current fiber, or <code>#f</code> if not called within the
-dynamic extent of a thunk passed to <code>spawn-fiber</code>.
-</p></dd></dl>
-
-<dl>
-<dt><a name="index-sleep"></a>Function: <strong>sleep</strong> <em>seconds</em></dt>
+<dl class="def">
+<dt id="index-sleep"><span class="category">Function: </span><span><strong>sleep</strong> <em>seconds</em><a href='#index-sleep' class='copiable-anchor'> &para;</a></span></dt>
 <dd><p>Wake up the current fiber after <var>seconds</var> of wall-clock time have
 elapsed.  This definition will replace the binding for <code>sleep</code> in
 the importing module, effectively overriding Guile&rsquo;s &ldquo;core&rdquo;
@@ -585,13 +550,13 @@ definition.
 </p></dd></dl>
 
 <hr>
-<a name="Operations"></a>
+</div>
+<div class="section" id="Operations">
 <div class="header">
 <p>
-Next: <a href="#Channels" accesskey="n" rel="next">Channels</a>, Previous: <a href="#Using-Fibers" accesskey="p" rel="prev">Using Fibers</a>, Up: <a href="#Reference" accesskey="u" rel="up">Reference</a> &nbsp; </p>
+Next: <a href="#Channels" accesskey="n" rel="next">Channels</a>, Previous: <a href="#Using-Fibers" accesskey="p" rel="prev">Using Fibers</a>, Up: <a href="#Reference" accesskey="u" rel="up">API reference</a> &nbsp; </p>
 </div>
-<a name="Operations-1"></a>
-<h3 class="section">2.2 Operations</h3>
+<span id="Operations-1"></span><h3 class="section">2.2 Operations</h3>
 
 <p>Operations are first-class abstractions for asynchronous events.
 There are primitive operation types, such as waiting for a timer
@@ -603,15 +568,15 @@ using the <code>choice-operation</code> and <code>wrap-operation</code> from thi
 <pre class="example">(use-modules (fibers operations))
 </pre></div>
 
-<dl>
-<dt><a name="index-wrap_002doperation"></a>Function: <strong>wrap-operation</strong> <em>op f</em></dt>
+<dl class="def">
+<dt id="index-wrap_002doperation"><span class="category">Function: </span><span><strong>wrap-operation</strong> <em>op f</em><a href='#index-wrap_002doperation' class='copiable-anchor'> &para;</a></span></dt>
 <dd><p>Given the operation <var>op</var>, return a new operation that, if and when
 it succeeds, will apply <var>f</var> to the values yielded by performing
 <var>op</var>, and yield the result as the values of the wrapped operation.
 </p></dd></dl>
 
-<dl>
-<dt><a name="index-choice_002doperation"></a>Function: <strong>choice-operation</strong> <em>. ops</em></dt>
+<dl class="def">
+<dt id="index-choice_002doperation"><span class="category">Function: </span><span><strong>choice-operation</strong> <em>. ops</em><a href='#index-choice_002doperation' class='copiable-anchor'> &para;</a></span></dt>
 <dd><p>Given the operations <var>ops</var>, return a new operation that if it
 succeeds, will succeed with one and only one of the sub-operations
 <var>ops</var>.
@@ -620,8 +585,8 @@ succeeds, will succeed with one and only one of the sub-operations
 <p>Finally, once you have an operation, you can perform it using
 <code>perform-operation</code>.
 </p>
-<dl>
-<dt><a name="index-perform_002doperation"></a>Function: <strong>perform-operation</strong> <em>op</em></dt>
+<dl class="def">
+<dt id="index-perform_002doperation"><span class="category">Function: </span><span><strong>perform-operation</strong> <em>op</em><a href='#index-perform_002doperation' class='copiable-anchor'> &para;</a></span></dt>
 <dd><p>Perform the operation <var>op</var> and return the resulting values.  If the
 operation cannot complete directly, block until it can complete.
 </p></dd></dl>
@@ -635,8 +600,8 @@ outside of a fiber.
 <p>There is also a low-level constructor for other modules that implement
 primitive operation types:
 </p>
-<dl>
-<dt><a name="index-make_002dbase_002doperation"></a>Function: <strong>make-base-operation</strong> <em>wrap-fn try-fn block-fn</em></dt>
+<dl class="def">
+<dt id="index-make_002dbase_002doperation"><span class="category">Function: </span><span><strong>make-base-operation</strong> <em>wrap-fn try-fn block-fn</em><a href='#index-make_002dbase_002doperation' class='copiable-anchor'> &para;</a></span></dt>
 <dd><p>Make a fresh base operation.
 </p></dd></dl>
 
@@ -645,13 +610,13 @@ call <code>make-base-operation</code>, make sure you&rsquo;re familiar with the
 Concurrent ML literature.  Godspeed!
 </p>
 <hr>
-<a name="Channels"></a>
+</div>
+<div class="section" id="Channels">
 <div class="header">
 <p>
-Next: <a href="#Timers" accesskey="n" rel="next">Timers</a>, Previous: <a href="#Operations" accesskey="p" rel="prev">Operations</a>, Up: <a href="#Reference" accesskey="u" rel="up">Reference</a> &nbsp; </p>
+Next: <a href="#Timers" accesskey="n" rel="next">Timers</a>, Previous: <a href="#Operations" accesskey="p" rel="prev">Operations</a>, Up: <a href="#Reference" accesskey="u" rel="up">API reference</a> &nbsp; </p>
 </div>
-<a name="Channels-1"></a>
-<h3 class="section">2.3 Channels</h3>
+<span id="Channels-1"></span><h3 class="section">2.3 Channels</h3>
 
 <p>Channels are the way to communicate between fibers.  To use them, load
 the channels module:
@@ -660,30 +625,30 @@ the channels module:
 <pre class="example">(use-modules (fibers channels))
 </pre></div>
 
-<dl>
-<dt><a name="index-make_002dchannel"></a>Function: <strong>make-channel</strong></dt>
+<dl class="def">
+<dt id="index-make_002dchannel"><span class="category">Function: </span><span><strong>make-channel</strong><a href='#index-make_002dchannel' class='copiable-anchor'> &para;</a></span></dt>
 <dd><p>Make a fresh channel.
 </p></dd></dl>
 
-<dl>
-<dt><a name="index-channel_003f"></a>Function: <strong>channel?</strong> <em>obj</em></dt>
+<dl class="def">
+<dt id="index-channel_003f"><span class="category">Function: </span><span><strong>channel?</strong> <em>obj</em><a href='#index-channel_003f' class='copiable-anchor'> &para;</a></span></dt>
 <dd><p>Return <code>#t</code> if <var>obj</var> is a channel, or <code>#f</code> otherwise.
 </p></dd></dl>
 
-<dl>
-<dt><a name="index-put_002doperation"></a>Function: <strong>put-operation</strong> <em>channel message</em></dt>
+<dl class="def">
+<dt id="index-put_002doperation"><span class="category">Function: </span><span><strong>put-operation</strong> <em>channel message</em><a href='#index-put_002doperation' class='copiable-anchor'> &para;</a></span></dt>
 <dd><p>Make an operation that if and when it completes will rendezvous with a
 receiving operation to send <var>message</var> over <var>channel</var>.
 </p></dd></dl>
 
-<dl>
-<dt><a name="index-get_002doperation"></a>Function: <strong>get-operation</strong> <em>channel</em></dt>
+<dl class="def">
+<dt id="index-get_002doperation"><span class="category">Function: </span><span><strong>get-operation</strong> <em>channel</em><a href='#index-get_002doperation' class='copiable-anchor'> &para;</a></span></dt>
 <dd><p>Make an operation that if and when it completes will rendezvous with a
 sending operation to receive one value from <var>channel</var>.
 </p></dd></dl>
 
-<dl>
-<dt><a name="index-put_002dmessage"></a>Function: <strong>put-message</strong> <em>channel message</em></dt>
+<dl class="def">
+<dt id="index-put_002dmessage"><span class="category">Function: </span><span><strong>put-message</strong> <em>channel message</em><a href='#index-put_002dmessage' class='copiable-anchor'> &para;</a></span></dt>
 <dd><p>Send <var>message</var> on <var>channel</var>, and return zero values.  If there
 is already a receiver waiting to receive a message on this channel,
 give it our message and continue.  Otherwise, block until a receiver
@@ -695,10 +660,10 @@ becomes available.
 </pre></div>
 </dd></dl>
 
-<dl>
-<dt><a name="index-get_002dmessage"></a>Function: <strong>get-message</strong> <em>channel</em></dt>
+<dl class="def">
+<dt id="index-get_002dmessage"><span class="category">Function: </span><span><strong>get-message</strong> <em>channel</em><a href='#index-get_002dmessage' class='copiable-anchor'> &para;</a></span></dt>
 <dd><p>Receive a message from <var>channel</var> and return it.  If there is
-already a receiver waiting to send a message on this channel, take its
+already a sender waiting to send a message on this channel, take its
 message directly.  Otherwise, block until a sender becomes available.
 </p>
 <p>Equivalent to:
@@ -711,13 +676,13 @@ message directly.  Otherwise, block until a sender becomes available.
 between fibers on different kernel threads.
 </p>
 <hr>
-<a name="Timers"></a>
+</div>
+<div class="section" id="Timers">
 <div class="header">
 <p>
-Next: <a href="#Conditions" accesskey="n" rel="next">Conditions</a>, Previous: <a href="#Channels" accesskey="p" rel="prev">Channels</a>, Up: <a href="#Reference" accesskey="u" rel="up">Reference</a> &nbsp; </p>
+Next: <a href="#Conditions" accesskey="n" rel="next">Conditions</a>, Previous: <a href="#Channels" accesskey="p" rel="prev">Channels</a>, Up: <a href="#Reference" accesskey="u" rel="up">API reference</a> &nbsp; </p>
 </div>
-<a name="Timers-1"></a>
-<h3 class="section">2.4 Timers</h3>
+<span id="Timers-1"></span><h3 class="section">2.4 Timers</h3>
 
 <p>Timers are a kind of operation that, you guessed it, let you sleep
 until a certain time.
@@ -726,33 +691,33 @@ until a certain time.
 <pre class="example">(use-modules (fibers timers))
 </pre></div>
 
-<dl>
-<dt><a name="index-sleep_002doperation"></a>Function: <strong>sleep-operation</strong> <em>seconds</em></dt>
+<dl class="def">
+<dt id="index-sleep_002doperation"><span class="category">Function: </span><span><strong>sleep-operation</strong> <em>seconds</em><a href='#index-sleep_002doperation' class='copiable-anchor'> &para;</a></span></dt>
 <dd><p>Make an operation that will succeed with no values when <var>seconds</var>
 have elapsed.
 </p></dd></dl>
 
-<dl>
-<dt><a name="index-timer_002doperation"></a>Function: <strong>timer-operation</strong> <em>expiry</em></dt>
+<dl class="def">
+<dt id="index-timer_002doperation"><span class="category">Function: </span><span><strong>timer-operation</strong> <em>expiry</em><a href='#index-timer_002doperation' class='copiable-anchor'> &para;</a></span></dt>
 <dd><p>Make an operation that will succeed when the current time is greater
 than or equal to <var>expiry</var>, expressed in internal time units.  The
 operation will succeed with no values.
 </p></dd></dl>
 
-<dl>
-<dt><a name="index-sleep-1"></a>Function: <strong>sleep</strong> <em>seconds</em></dt>
+<dl class="def">
+<dt id="index-sleep-1"><span class="category">Function: </span><span><strong>sleep</strong> <em>seconds</em><a href='#index-sleep-1' class='copiable-anchor'> &para;</a></span></dt>
 <dd><p>Block the calling fiber or kernel thread until <var>seconds</var> have
 elapsed.
 </p></dd></dl>
 
 <hr>
-<a name="Conditions"></a>
+</div>
+<div class="section" id="Conditions">
 <div class="header">
 <p>
-Next: <a href="#REPL-Commands" accesskey="n" rel="next">REPL Commands</a>, Previous: <a href="#Timers" accesskey="p" rel="prev">Timers</a>, Up: <a href="#Reference" accesskey="u" rel="up">Reference</a> &nbsp; </p>
+Next: <a href="#REPL-Commands" accesskey="n" rel="next">REPL Commands</a>, Previous: <a href="#Timers" accesskey="p" rel="prev">Timers</a>, Up: <a href="#Reference" accesskey="u" rel="up">API reference</a> &nbsp; </p>
 </div>
-<a name="Conditions-1"></a>
-<h3 class="section">2.5 Conditions</h3>
+<span id="Conditions-1"></span><h3 class="section">2.5 Conditions</h3>
 
 <p>Condition variables are a simple one-bit form of concurrent
 communication.  A condition variable has two states: it starts in the
@@ -764,38 +729,44 @@ associated waiting operations complete.
 <pre class="example">(use-modules (fibers conditions))
 </pre></div>
 
-<dl>
-<dt><a name="index-make_002dcondition"></a>Function: <strong>make-condition</strong></dt>
+<dl class="def">
+<dt id="index-make_002dcondition"><span class="category">Function: </span><span><strong>make-condition</strong><a href='#index-make_002dcondition' class='copiable-anchor'> &para;</a></span></dt>
 <dd><p>Make a new condition variable.
 </p></dd></dl>
 
-<dl>
-<dt><a name="index-condition_003f"></a>Function: <strong>condition?</strong> <em>obj</em></dt>
+<dl class="def">
+<dt id="index-condition_003f"><span class="category">Function: </span><span><strong>condition?</strong> <em>obj</em><a href='#index-condition_003f' class='copiable-anchor'> &para;</a></span></dt>
 <dd><p>Return <code>#t</code> if <var>obj</var> is a condition variable, or <code>#f</code>
 otherwise.
 </p></dd></dl>
 
-<dl>
-<dt><a name="index-wait_002doperation"></a>Function: <strong>wait-operation</strong> <em>cvar</em></dt>
+<dl class="def">
+<dt id="index-signal_002dcondition_0021"><span class="category">Function: </span><span><strong>signal-condition!</strong> <em>cvar</em><a href='#index-signal_002dcondition_0021' class='copiable-anchor'> &para;</a></span></dt>
+<dd><p>Signal <var>cvar</var>, notifying all waiting fibers and preventing
+blocking of future fibers waiting on this condition.
+</p></dd></dl>
+
+<dl class="def">
+<dt id="index-wait_002doperation"><span class="category">Function: </span><span><strong>wait-operation</strong> <em>cvar</em><a href='#index-wait_002doperation' class='copiable-anchor'> &para;</a></span></dt>
 <dd><p>Make an operation that will succeed with no values when <var>cvar</var>
 becomes signalled.
 </p></dd></dl>
 
-<dl>
-<dt><a name="index-wait"></a>Function: <strong>wait</strong> <em>cvar</em></dt>
+<dl class="def">
+<dt id="index-wait"><span class="category">Function: </span><span><strong>wait</strong> <em>cvar</em><a href='#index-wait' class='copiable-anchor'> &para;</a></span></dt>
 <dd><p>Block the calling fiber or kernel thread until <var>cvar</var> becomes
 signalled.  Equivalent to <code>(perform-operation (wait-operation
 cvar))</code>.
 </p></dd></dl>
 
 <hr>
-<a name="REPL-Commands"></a>
+</div>
+<div class="section" id="REPL-Commands">
 <div class="header">
 <p>
-Next: <a href="#Internals" accesskey="n" rel="next">Internals</a>, Previous: <a href="#Conditions" accesskey="p" rel="prev">Conditions</a>, Up: <a href="#Reference" accesskey="u" rel="up">Reference</a> &nbsp; </p>
+Next: <a href="#Schedulers-and-Tasks" accesskey="n" rel="next">Schedulers and Tasks</a>, Previous: <a href="#Conditions" accesskey="p" rel="prev">Conditions</a>, Up: <a href="#Reference" accesskey="u" rel="up">API reference</a> &nbsp; </p>
 </div>
-<a name="REPL-Commands-1"></a>
-<h3 class="section">2.6 REPL Commands</h3>
+<span id="REPL-Commands-1"></span><h3 class="section">2.6 REPL Commands</h3>
 
 <p>Fibers implements some basic extensions to the Guile command-line
 interface (its Read-Eval-Print Loop, or the REPL).  Prefix these
@@ -803,245 +774,210 @@ commands with a comma (<code>,</code>) to run them at the REPL; see
 <code>,help fibers</code> for full details, once you have loaded the
 <code>(fibers)</code> module of course.
 </p>
-<dl>
-<dt><a name="index-scheds"></a>REPL Command: <strong>scheds</strong></dt>
+<dl class="def">
+<dt id="index-scheds"><span class="category">REPL Command: </span><span><strong>scheds</strong><a href='#index-scheds' class='copiable-anchor'> &para;</a></span></dt>
 <dd><p>Show a list of all schedulers.
 </p></dd></dl>
 
-<dl>
-<dt><a name="index-spawn_002dsched"></a>REPL Command: <strong>spawn-sched</strong></dt>
+<dl class="def">
+<dt id="index-spawn_002dsched"><span class="category">REPL Command: </span><span><strong>spawn-sched</strong><a href='#index-spawn_002dsched' class='copiable-anchor'> &para;</a></span></dt>
 <dd><p>Create a new scheduler for fibers, and run it on a new kernel thread.
 </p></dd></dl>
 
-<dl>
-<dt><a name="index-kill_002dsched"></a>REPL Command: <strong>kill-sched</strong> <em>sched</em></dt>
-<dd><p>Shut down the scheduler named <var>sched</var>.  Use <code>,scheds</code> to list
+<dl class="def">
+<dt id="index-kill_002dsched"><span class="category">REPL Command: </span><span><strong>kill-sched</strong> <em>name</em><a href='#index-kill_002dsched' class='copiable-anchor'> &para;</a></span></dt>
+<dd><p>Shut down the scheduler named <var>name</var>.  Use <code>,scheds</code> to list
 scheduler names.
 </p></dd></dl>
 
-<dl>
-<dt><a name="index-fibers"></a>REPL Command: <strong>fibers</strong> <em>[sched]</em></dt>
-<dd><p>Show a list of all fibers.  If <var>sched</var> is given, limit to fibers
-bound to the given scheduler.
-</p></dd></dl>
-
-<dl>
-<dt><a name="index-spawn_002dfiber-1"></a>REPL Command: <strong>spawn-fiber</strong> <em>exp [sched]</em></dt>
+<dl class="def">
+<dt id="index-spawn_002dfiber-1"><span class="category">REPL Command: </span><span><strong>spawn-fiber</strong> <em>exp [sched]</em><a href='#index-spawn_002dfiber-1' class='copiable-anchor'> &para;</a></span></dt>
 <dd><p>Spawn a new fiber that runs <var>exp</var>.  If <var>sched</var> is given, the
 fiber will be spawned on the given scheduler.
 </p></dd></dl>
 
-<dl>
-<dt><a name="index-kill_002dfiber"></a>REPL Command: <strong>kill-fiber</strong> <em>fiber</em></dt>
-<dd><p>Shut down a fiber.
-</p></dd></dl>
-
 <hr>
-<a name="Internals"></a>
+</div>
+<div class="section" id="Schedulers-and-Tasks">
 <div class="header">
 <p>
-Previous: <a href="#REPL-Commands" accesskey="p" rel="prev">REPL Commands</a>, Up: <a href="#Reference" accesskey="u" rel="up">Reference</a> &nbsp; </p>
+Previous: <a href="#REPL-Commands" accesskey="p" rel="prev">REPL Commands</a>, Up: <a href="#Reference" accesskey="u" rel="up">API reference</a> &nbsp; </p>
 </div>
-<a name="Internals-1"></a>
-<h3 class="section">2.7 Internals</h3>
+<span id="Schedulers-and-Tasks-1"></span><h3 class="section">2.7 Schedulers and Tasks</h3>
 
-<p>These internal interfaces are a bit dangerous, in the sense that if
-they are used wrongly, they can corrupt the state of your program.
-For example, the scheduler has some specific mechanisms to ensure
-thread-safety, and not all of the procedures in this module can be
-invoked on a scheduler from any thread.  We will document them at some
-point, but for now this section is a stub.
+<p>Internally, fibers are built on top of schedulers and tasks.
+</p>
+<p>A scheduler runs tasks.  A task is just a thunk (a function of no
+arguments) whose return value is ignored.  A scheduler runs tasks in
+batches, once per turn.  Each turn, a scheduler takes all tasks from
+its &ldquo;next&rdquo; run-queue and adds them to its &ldquo;current&rdquo; run-queue, and
+then runs the tasks on the current run-queue in order.  The scheduler
+then goes to the next turn, unless its &ldquo;finished?&rdquo; function returns
+true.
+</p>
+<p>Both the &ldquo;next&rdquo; and the &ldquo;current&rdquo; run-queues are public atomic
+data structures.  Scheduling a task adds it to the &ldquo;next&rdquo; run-queue.
+Scheduling a task is a thread-safe operation; it can be done by any
+thread.  Scheduling a task on a scheduler running on a remote thread
+will ensure that the thread wakes up from any sleeping operation it
+might be currently engaged in.
+</p>
+<p>There is normally just one scheduler for each kernel thread that runs
+fibers.  Several schedulers can be made aware of each other so that
+they can one can spread out the load when spawning tasks that should
+run in parallel.  Also, before moving to the next turn, a scheduler
+will try to steal work from other schedulers that it knows about,
+popping off an item from the remote scheduler&rsquo;s &ldquo;current&rdquo; run-queue.
+</p>
+<p>There are two additional sources of tasks for a scheduler: file
+descriptor events and timers.  When gathering tasks to schedule for
+the next turn, a scheduler will call <code>epoll</code> to be notified of
+activity on file descriptors of interest.  If there are no pending
+tasks on the next run-queue, the call to <code>epoll</code> will sleep until
+the scheduler is woken up, or until a timer expires.
+</p>
+<p>The capability that allows fibers to be built on schedulers is that
+tasks can suspend.  Suspending a task calls a user-supplied
+after-suspend handler that is passed the continuation of the task.
+The user can then schedule that continuation at some later time.  In
+this way a fiber starts as a single task run by a scheduler, but each
+time it suspends and is resumed, a fresh task consisting of the
+fiber&rsquo;s is scheduled.  The fibers layer also uses other Guile
+mechanisms to isolate fibers from each other, such as dynamic states.
+</p>
+<p>All interfaces in this module are thread-safe except where marked
+otherwise.
 </p>
 <div class="example">
-<pre class="example">(use-modules (fibers internal))
+<pre class="example">(use-modules (fibers scheduler))
 </pre></div>
 
-<dl>
-<dt><a name="index-make_002dscheduler"></a>Function: <strong>make-scheduler</strong> <em>[#:parallelism=<code>#f</code>]        [#:prompt-tag=<code>(make-prompt-tag &quot;fibers&quot;)</code>]</em></dt>
-<dd>
-<p>Make a new scheduler in which to run fibers.  If <var>parallelism</var> is
+<dl class="def">
+<dt id="index-make_002dscheduler"><span class="category">Function: </span><span><strong>make-scheduler</strong> <em>[#:parallelism=<code>#f</code>]        [#:prompt-tag=<code>(make-prompt-tag &quot;fibers&quot;)</code>]</em><a href='#index-make_002dscheduler' class='copiable-anchor'> &para;</a></span></dt>
+<dd><p>Make a new scheduler in which to run fibers.  If <var>parallelism</var> is
 true, it should be an integer indicating the number of schedulers to
 make.  The resulting schedulers will all share the same prompt tag and
 will steal and share out work from among themselves.
 </p></dd></dl>
 
-<dl>
-<dt><a name="index-with_002dscheduler"></a>Special Form: <strong>with-scheduler</strong> <em>scheduler body ...</em></dt>
-<dd><p>Evaluate <code>(begin <var>body</var> ...)</code> in an environment in which
-<var>scheduler</var> is bound to the current kernel thread.  Signal an
-error if <var>scheduler</var> is already running in some other kernel
-thread.
+<dl class="def">
+<dt id="index-run_002dscheduler"><span class="category">Function: </span><span><strong>run-scheduler</strong> <em>sched finished?</em><a href='#index-run_002dscheduler' class='copiable-anchor'> &para;</a></span></dt>
+<dd><p>Run <var>sched</var> until calling the supplied <var>finished?</var> thunk
+returns true.  Return zero values.  Signal an error if <var>scheduler</var>
+is already running in some other kernel thread.
 </p></dd></dl>
 
-<dl>
-<dt><a name="index-scheduler_002dname"></a>Function: <strong>scheduler-name</strong> <em>sched</em></dt>
-<dd><p>Return the name of <var>sched</var>.
+<dl class="def">
+<dt id="index-current_002dscheduler"><span class="category">Function: </span><span><strong>current-scheduler</strong><a href='#index-current_002dscheduler' class='copiable-anchor'> &para;</a></span></dt>
+<dd><p>Return the current scheduler, or <code>#f</code> if no scheduler is current.
 </p></dd></dl>
 
-<dl>
-<dt><a name="index-scheduler_002dkernel_002dthread"></a>Function: <strong>scheduler-kernel-thread</strong> <em>sched</em></dt>
+<dl class="def">
+<dt id="index-scheduler_002dkernel_002dthread"><span class="category">Function: </span><span><strong>scheduler-kernel-thread</strong> <em>sched</em><a href='#index-scheduler_002dkernel_002dthread' class='copiable-anchor'> &para;</a></span></dt>
 <dd><p>Return the kernel thread that <var>sched</var> is running on, or <code>#f</code>
 if it is not currently running.
 </p></dd></dl>
 
-<dl>
-<dt><a name="index-scheduler_002dremote_002dpeers"></a>Function: <strong>scheduler-remote-peers</strong> <em>sched</em></dt>
+<dl class="def">
+<dt id="index-scheduler_002druncount"><span class="category">Function: </span><span><strong>scheduler-runcount</strong> <em>sched</em><a href='#index-scheduler_002druncount' class='copiable-anchor'> &para;</a></span></dt>
+<dd><p>Return the number of tasks that have been run on <var>sched</var>, modulo
+<em class='math'>2^{32}</em>.  This interface is useful as a lightweight check to see if
+a remote scheduler is making progress.
+</p></dd></dl>
+
+<dl class="def">
+<dt id="index-scheduler_002dremote_002dpeers"><span class="category">Function: </span><span><strong>scheduler-remote-peers</strong> <em>sched</em><a href='#index-scheduler_002dremote_002dpeers' class='copiable-anchor'> &para;</a></span></dt>
 <dd><p>Return a list of peer schedulers of <var>sched</var>, not including
 <var>sched</var> itself.
 </p></dd></dl>
 
-<dl>
-<dt><a name="index-choose_002dparallel_002dscheduler"></a>Function: <strong>choose-parallel-scheduler</strong> <em>sched</em></dt>
+<dl class="def">
+<dt id="index-scheduler_002dwork_002dpending_003f"><span class="category">Function: </span><span><strong>scheduler-work-pending?</strong> <em>sched</em><a href='#index-scheduler_002dwork_002dpending_003f' class='copiable-anchor'> &para;</a></span></dt>
+<dd><p>Return <code>#t</code> if <var>sched</var> has any work pending: any runnable
+tasks or any pending timeouts.
+</p></dd></dl>
+
+<dl class="def">
+<dt id="index-choose_002dparallel_002dscheduler"><span class="category">Function: </span><span><strong>choose-parallel-scheduler</strong> <em>sched</em><a href='#index-choose_002dparallel_002dscheduler' class='copiable-anchor'> &para;</a></span></dt>
 <dd><p>Return a random scheduler from <var>sched</var>&rsquo;s peer set.  Note that
 <var>sched</var>&rsquo;s peer set includes <var>sched</var> itself.
 </p></dd></dl>
 
-<dl>
-<dt><a name="index-scheduler_002dwork_002dpending_003f"></a>Function: <strong>scheduler-work-pending?</strong> <em>sched</em></dt>
-<dd><p>Return <code>#t</code> if <var>sched</var> has any work pending: any runnable
-fibers or any pending timeouts.
-</p></dd></dl>
-
-<dl>
-<dt><a name="index-run_002dscheduler"></a>Function: <strong>run-scheduler</strong> <em>sched finished?</em></dt>
-<dd><p>Run <var>sched</var> until there are no more fibers ready to run, no file
-descriptors being waited on, and no more timers pending to run, and
-calling the <var>finished?</var> thunk returns true.  Return zero values.
-</p></dd></dl>
-
-<dl>
-<dt><a name="index-destroy_002dscheduler"></a>Function: <strong>destroy-scheduler</strong> <em>sched</em></dt>
+<dl class="def">
+<dt id="index-destroy_002dscheduler"><span class="category">Function: </span><span><strong>destroy-scheduler</strong> <em>sched</em><a href='#index-destroy_002dscheduler' class='copiable-anchor'> &para;</a></span></dt>
 <dd><p>Release any resources associated with <var>sched</var>.
 </p></dd></dl>
 
-<dl>
-<dt><a name="index-resume_002don_002dreadable_002dfd"></a>Function: <strong>resume-on-readable-fd</strong> <em>fd fiber</em></dt>
-<dd><p>Arrange to resume <var>fiber</var> when the file descriptor <var>fd</var> becomes
-readable.
+<dl class="def">
+<dt id="index-schedule_002dtask"><span class="category">Function: </span><span><strong>schedule-task</strong> <em>sched task</em><a href='#index-schedule_002dtask' class='copiable-anchor'> &para;</a></span></dt>
+<dd><p>Arrange to run <var>task</var>, a procedure of no arguments, on the next
+turn of <var>sched</var>.  If <var>sched</var> is remote and sleeping, it will
+be woken up.
 </p></dd></dl>
 
-<dl>
-<dt><a name="index-resume_002don_002dwritable_002dfd"></a>Function: <strong>resume-on-writable-fd</strong> <em>fd fiber</em></dt>
-<dd><p>Arrange to resume <var>fiber</var> when the file descriptor <var>fd</var> becomes
-writable.
+<dl class="def">
+<dt id="index-schedule_002dtask_002dwhen_002dfd_002dreadable"><span class="category">Function: </span><span><strong>schedule-task-when-fd-readable</strong> <em>sched fd task</em><a href='#index-schedule_002dtask_002dwhen_002dfd_002dreadable' class='copiable-anchor'> &para;</a></span></dt>
+<dd><p>Arrange to schedule <var>task</var> when the file descriptor <var>fd</var>
+becomes readable.  <em>Not thread-safe.</em>
 </p></dd></dl>
 
-<dl>
-<dt><a name="index-add_002dtimer"></a>Function: <strong>add-timer</strong> <em>sched expiry thunk</em></dt>
-<dd><p>Arrange to call <var>thunk</var> when the absolute real time is greater
-than or equal to <var>expiry</var>, expressed in internal time units.
+<dl class="def">
+<dt id="index-schedule_002dtask_002dwhen_002dfd_002dwritable"><span class="category">Function: </span><span><strong>schedule-task-when-fd-writable</strong> <em>sched fd task</em><a href='#index-schedule_002dtask_002dwhen_002dfd_002dwritable' class='copiable-anchor'> &para;</a></span></dt>
+<dd><p>Arrange to schedule <var>task</var> on <var>sched</var> when the file descriptor
+<var>fd</var> becomes writable.  <em>Not thread-safe.</em>
 </p></dd></dl>
 
-<dl>
-<dt><a name="index-create_002dfiber"></a>Function: <strong>create-fiber</strong> <em>sched thunk</em></dt>
-<dd><p>Spawn a new fiber in <var>sched</var> with the continuation <var>thunk</var>.
-The fiber will be scheduled on the next turn.  <var>thunk</var> will run
-with a copy of the current dynamic state, isolating fluid and
-parameter mutations to the fiber.
+<dl class="def">
+<dt id="index-schedule_002dtask_002dat_002dtime"><span class="category">Function: </span><span><strong>schedule-task-at-time</strong> <em>sched expiry task</em><a href='#index-schedule_002dtask_002dat_002dtime' class='copiable-anchor'> &para;</a></span></dt>
+<dd><p>Arrange to schedule <var>task</var> on <var>sched</var> when the absolute real
+time is greater than or equal to <var>expiry</var>, expressed in internal
+time units.  <em>Not thread-safe.</em>
 </p></dd></dl>
 
-<dl>
-<dt><a name="index-current_002dfiber-1"></a>Variable: <strong>current-fiber</strong></dt>
-<dd><p>Return the current fiber, or <code>#f</code> if no fiber is current.
+<dl class="def">
+<dt id="index-suspend_002dcurrent_002dtask"><span class="category">Function: </span><span><strong>suspend-current-task</strong> <em>after-suspend</em><a href='#index-suspend_002dcurrent_002dtask' class='copiable-anchor'> &para;</a></span></dt>
+<dd><p>Suspend the current task to the current scheduler.  After suspending,
+call the <var>after-suspend</var> callback with two arguments: the current
+scheduler, and the continuation of the current task.  The continuation
+passed to the <var>after-suspend</var> handler is the continuation of the
+<code>suspend-current-task</code> call.
 </p></dd></dl>
 
-<dl>
-<dt><a name="index-kill_002dfiber-1"></a>Function: <strong>kill-fiber</strong> <em>fiber</em></dt>
-<dd><p>Try to kill <var>fiber</var>, causing it to raise an exception.  Note that
-this is currently unimplemented!
-</p></dd></dl>
-
-<dl>
-<dt><a name="index-fiber_002dscheduler"></a>Function: <strong>fiber-scheduler</strong> <em>fiber</em></dt>
-<dd><p>Return the scheduler of <var>fiber</var>.  Note that if the fiber is on a
-run queue, this may change out from under you due to work stealing.
-</p></dd></dl>
-
-<dl>
-<dt><a name="index-fiber_002dcontinuation"></a>Function: <strong>fiber-continuation</strong></dt>
-<dd><p>Return the continuation of <var>fiber</var>, or <code>#f</code> if <var>fiber</var> is
-not suspended.  Again, if <var>fiber</var> is on a run queue or could be
-resumed by a parallel scheduler, this continuation may change.
-</p></dd></dl>
-
-<dl>
-<dt><a name="index-fold_002dall_002dschedulers"></a>Function: <strong>fold-all-schedulers</strong> <em>f seed</em></dt>
-<dd><p>Fold <var>f</var> over the set of known schedulers.  <var>f</var> will be invoked
-as <code>(<var>f</var> <var>name</var> <var>scheduler</var> <var>seed</var>)</code>.
-</p></dd></dl>
-
-<dl>
-<dt><a name="index-scheduler_002dby_002dname"></a>Function: <strong>scheduler-by-name</strong> <em>name</em></dt>
-<dd><p>Return the scheduler named <var>name</var>, or <code>#f</code> if no scheduler of
-that name is known.
-</p></dd></dl>
-
-<dl>
-<dt><a name="index-fold_002dall_002dfibers"></a>Function: <strong>fold-all-fibers</strong> <em>f seed</em></dt>
-<dd><p>Fold <var>f</var> over the set of known fibers.  <var>f</var> will be invoked as
-<code>(<var>f</var> <var>name</var> <var>fiber</var> <var>seed</var>)</code>.
-</p></dd></dl>
-
-<dl>
-<dt><a name="index-fiber_002dby_002dname"></a>Function: <strong>fiber-by-name</strong> <em>name</em></dt>
-<dd><p>Return the fiber named <var>name</var>, or <code>#f</code> if no fiber of that name
-is known.
-</p></dd></dl>
-
-<dl>
-<dt><a name="index-suspend_002dcurrent_002dfiber"></a>Function: <strong>suspend-current-fiber</strong> <em>[after-suspend]</em></dt>
-<dd><p>Suspend the current fiber.  Call the optional <var>after-suspend</var>
-callback, if present, with the suspended thread as its argument.
-</p></dd></dl>
-
-<dl>
-<dt><a name="index-resume_002dfiber"></a>Function: <strong>resume-fiber</strong> <em>fiber thunk</em></dt>
-<dd><p>Resume <var>fiber</var>, adding it to the run queue of its scheduler.  The
-fiber will start by applying <var>thunk</var>.  A fiber <em>must</em> only be
-resumed when it is suspended.  This function is thread-safe even if
-<var>fiber</var> is running on a remote scheduler.
-</p></dd></dl>
-
-<dl>
-<dt><a name="index-yield_002dcurrent_002dfiber"></a>Function: <strong>yield-current-fiber</strong></dt>
-<dd><p>Yield control to the current scheduler.  Like
-<code>suspend-current-fiber</code> followed directly by <code>resume-fiber</code>,
-except that it avoids suspending if the current continuation isn&rsquo;t
-suspendable.  Returns <code>#t</code> if the yield succeeded, or <code>#f</code>
-otherwise.
+<dl class="def">
+<dt id="index-yield_002dcurrent_002dtask"><span class="category">Function: </span><span><strong>yield-current-task</strong><a href='#index-yield_002dcurrent_002dtask' class='copiable-anchor'> &para;</a></span></dt>
+<dd><p>Yield control to the current scheduler.  Like calling
+<code>(suspend-current-task schedule-task)</code> except that it avoids
+suspending if the current continuation isn&rsquo;t suspendable.  Returns
+<code>#t</code> if the yield succeeded, or <code>#f</code> otherwise.
 </p></dd></dl>
 
 <hr>
-<a name="Pitfalls"></a>
+</div>
+</div>
+<div class="chapter" id="Pitfalls">
 <div class="header">
 <p>
-Next: <a href="#Examples" accesskey="n" rel="next">Examples</a>, Previous: <a href="#Reference" accesskey="p" rel="prev">Reference</a>, Up: <a href="#Top" accesskey="u" rel="up">Top</a> &nbsp; </p>
+Next: <a href="#Examples" accesskey="n" rel="next">Examples</a>, Previous: <a href="#Reference" accesskey="p" rel="prev">API reference</a>, Up: <a href="#Top" accesskey="u" rel="up">Fibers</a> &nbsp; </p>
 </div>
-<a name="Pitfalls-1"></a>
-<h2 class="chapter">3 Pitfalls</h2>
+<span id="Pitfalls-1"></span><h2 class="chapter">3 Pitfalls</h2>
 
 <p>Running Guile code within a fiber mostly &ldquo;just works&rdquo;.  There are a
 few pitfalls to be aware of though.
 </p>
-<table class="menu" border="0" cellspacing="0">
-<tr><td align="left" valign="top">&bull; <a href="#Blocking" accesskey="1">Blocking</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Avoid calling blocking operations.
-</td></tr>
-<tr><td align="left" valign="top">&bull; <a href="#Barriers" accesskey="2">Barriers</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Avoid suspending inside continuation barriers.
-</td></tr>
-<tr><td align="left" valign="top">&bull; <a href="#Mutation" accesskey="3">Mutation</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Avoid unstructured mutation of shared data.
-</td></tr>
-<tr><td align="left" valign="top">&bull; <a href="#Mutexes" accesskey="4">Mutexes</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">Mutexes and fibers don&rsquo;t mix very well.
-</td></tr>
-</table>
 
+<ul class="section-toc">
+<li><a href="#Blocking" accesskey="1">Blocking</a></li>
+<li><a href="#Barriers" accesskey="2">Barriers</a></li>
+<li><a href="#Mutation" accesskey="3">Mutation</a></li>
+<li><a href="#Mutexes" accesskey="4">Mutexes</a></li>
+</ul>
 <hr>
-<a name="Blocking"></a>
+<div class="section" id="Blocking">
 <div class="header">
 <p>
 Next: <a href="#Barriers" accesskey="n" rel="next">Barriers</a>, Up: <a href="#Pitfalls" accesskey="u" rel="up">Pitfalls</a> &nbsp; </p>
 </div>
-<a name="Blocking-1"></a>
-<h3 class="section">3.1 Blocking</h3>
+<span id="Blocking-1"></span><h3 class="section">3.1 Blocking</h3>
 
 <p>When you run a program under fibers, the fibers library arranges to
 make it so that port operations can suspend the fiber instead of
@@ -1054,7 +990,7 @@ sockets), and for them this condition is fulfilled.  However notably
 non-blocking I/O is not supported for custom binary I/O ports, not yet
 anyway.  If you need this, get it fixed in Guile :)
 </li><li> You have to make sure that any file port you operate on is opened in
-nonblocking mode.  See <a href="http://www.gnu.org/software/guile/manual/guile.html#Non_002dBlocking-I_002fO">Non-Blocking I/O</a> in <cite>Guile Reference
+nonblocking mode.  See <a data-manual="guile.info" href="https://www.gnu.org/software/guile/manual/guile.html#Non_002dBlocking-I_002fO">Non-Blocking I/O</a> in <cite>Guile Reference
 Manual</cite>, for the obscure <code>fcntl</code> incantation to use on your
 ports.
 </li><li> You have to avoid any operation on ports that is not supported yet in
@@ -1091,13 +1027,13 @@ currently.  If you need to yield to the scheduler, then at least do a
 <code>(sleep 0)</code> or something.
 </p>
 <hr>
-<a name="Barriers"></a>
+</div>
+<div class="section" id="Barriers">
 <div class="header">
 <p>
 Next: <a href="#Mutation" accesskey="n" rel="next">Mutation</a>, Previous: <a href="#Blocking" accesskey="p" rel="prev">Blocking</a>, Up: <a href="#Pitfalls" accesskey="u" rel="up">Pitfalls</a> &nbsp; </p>
 </div>
-<a name="Barriers-1"></a>
-<h3 class="section">3.2 Barriers</h3>
+<span id="Barriers-1"></span><h3 class="section">3.2 Barriers</h3>
 
 <p>When a fiber suspends, Fibers uses <code>abort-to-prompt</code> to save the
 fiber&rsquo;s continuation, saving each pending computation in that fiber to
@@ -1110,7 +1046,7 @@ continuation should be able to be resumed after the call to
 </p>
 <p>Most continuations in Guile are suspendable.  However, not all of them
 are.  It&rsquo;s possible to explicitly instate a continuation barrier
-(see <a href="http://www.gnu.org/software/guile/manual/guile.html#Continuation-Barriers">Continuation Barriers</a> in <cite>Guile Reference Manual</cite>)
+(see <a data-manual="guile.info" href="https://www.gnu.org/software/guile/manual/guile.html#Continuation-Barriers">Continuation Barriers</a> in <cite>Guile Reference Manual</cite>)
 that will allow the continuation to be aborted but not reinstated:
 </p>
 <div class="example">
@@ -1163,7 +1099,7 @@ entry or exit
 <p>This set will be reduced over time as more of <code>libguile</code> is
 rewritten in Scheme.
 </p>
-<p>Finally, for port operations, See <a href="http://www.gnu.org/software/guile/manual/guile.html#Non_002dBlocking-I_002fO">Non-Blocking
+<p>Finally, for port operations, See <a data-manual="guile.info" href="https://www.gnu.org/software/guile/manual/guile.html#Non_002dBlocking-I_002fO">Non-Blocking
 I/O</a> in <cite>Guile Reference Manual</cite>.  When Guile tries to read
 from a file descriptor and nothing is available, normally it would
 call the current read waiter, which Fibers customizes to suspend the
@@ -1181,13 +1117,13 @@ suspendable-port primitives, and to help out if things aren&rsquo;t moving
 fast enough :)
 </p>
 <hr>
-<a name="Mutation"></a>
+</div>
+<div class="section" id="Mutation">
 <div class="header">
 <p>
 Next: <a href="#Mutexes" accesskey="n" rel="next">Mutexes</a>, Previous: <a href="#Barriers" accesskey="p" rel="prev">Barriers</a>, Up: <a href="#Pitfalls" accesskey="u" rel="up">Pitfalls</a> &nbsp; </p>
 </div>
-<a name="Mutation-1"></a>
-<h3 class="section">3.3 Mutation</h3>
+<span id="Mutation-1"></span><h3 class="section">3.3 Mutation</h3>
 
 <p>Although code run within fibers looks like normal straight-up Scheme,
 it runs concurrently with other fibers.  This means that if you mutate
@@ -1214,19 +1150,19 @@ channels.  Mutexes are also an option but are difficult to use
 correctly; see the considerations from the following section.
 </p>
 <hr>
-<a name="Mutexes"></a>
+</div>
+<div class="section" id="Mutexes">
 <div class="header">
 <p>
 Previous: <a href="#Mutation" accesskey="p" rel="prev">Mutation</a>, Up: <a href="#Pitfalls" accesskey="u" rel="up">Pitfalls</a> &nbsp; </p>
 </div>
-<a name="Mutexes-1"></a>
-<h3 class="section">3.4 Mutexes</h3>
+<span id="Mutexes-1"></span><h3 class="section">3.4 Mutexes</h3>
 
 <p>Mutexes are low-level synchronization primitives provided by Guile.
 Used properly, they can be used to build concurrent systems that
 concurrently access data without corrupting it.
 </p>
-<p>See <a href="http://www.gnu.org/software/guile/manual/guile.html#Mutexes-and-Condition-Variables">Mutexes and Condition Variables</a> in <cite>Guile Reference
+<p>See <a data-manual="guile.info" href="https://www.gnu.org/software/guile/manual/guile.html#Mutexes-and-Condition-Variables">Mutexes and Condition Variables</a> in <cite>Guile Reference
 Manual</cite>, for some reasons why mutexes aren&rsquo;t so great for Guile in
 general.
 </p>
@@ -1253,40 +1189,40 @@ make sure you disable preemption (possibly by a local call to
 fiber while it owns any mutex.
 </p>
 <hr>
-<a name="Examples"></a>
+</div>
+</div>
+<div class="chapter" id="Examples">
 <div class="header">
 <p>
-Next: <a href="#Status" accesskey="n" rel="next">Status</a>, Previous: <a href="#Pitfalls" accesskey="p" rel="prev">Pitfalls</a>, Up: <a href="#Top" accesskey="u" rel="up">Top</a> &nbsp; </p>
+Next: <a href="#Status" accesskey="n" rel="next">Project status</a>, Previous: <a href="#Pitfalls" accesskey="p" rel="prev">Pitfalls</a>, Up: <a href="#Top" accesskey="u" rel="up">Fibers</a> &nbsp; </p>
 </div>
-<a name="Examples-1"></a>
-<h2 class="chapter">4 Examples</h2>
+<span id="Examples-1"></span><h2 class="chapter">4 Examples</h2>
 
 <p>Here are some small examples to get you started.
 </p>
-<table class="menu" border="0" cellspacing="0">
-<tr><td align="left" valign="top">&bull; <a href="#Ping" accesskey="1">Ping</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">An echo server and client.
-</td></tr>
-<tr><td align="left" valign="top">&bull; <a href="#Memcached" accesskey="2">Memcached</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">A simple memcached server and client.
-</td></tr>
-<tr><td align="left" valign="top">&bull; <a href="#Web-Server-Backend" accesskey="3">Web Server Backend</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">A backend for Guile&rsquo;s web server.
-</td></tr>
-<tr><td align="left" valign="top">&bull; <a href="#Concurrent-Web-Server" accesskey="4">Concurrent Web Server</a>:</td><td>&nbsp;&nbsp;</td><td align="left" valign="top">A more concurrent web server.
-</td></tr>
-</table>
 
 <p>More examples would be great, especially demonstrating interesting
 things that can be done with channels.
 </p>
+<ul class="section-toc">
+<li><a href="#Ping" accesskey="1">Ping</a></li>
+<li><a href="#Memcached" accesskey="2">Memcached</a></li>
+<li><a href="#Web-Server-Backend" accesskey="3">Web Server Backend</a></li>
+<li><a href="#Concurrent-Web-Server" accesskey="4">Concurrent Web Server</a></li>
+</ul>
 <hr>
-<a name="Ping"></a>
+<div class="section" id="Ping">
 <div class="header">
 <p>
 Next: <a href="#Memcached" accesskey="n" rel="next">Memcached</a>, Up: <a href="#Examples" accesskey="u" rel="up">Examples</a> &nbsp; </p>
 </div>
-<a name="Ping-1"></a>
-<h3 class="section">4.1 Ping</h3>
+<span id="Ping-1"></span><h3 class="section">4.1 Ping</h3>
 
-<a name="Server"></a>
+<ul class="section-toc">
+<li><a href="#Server" accesskey="1">Server</a></li>
+<li><a href="#Client" accesskey="2">Client</a></li>
+</ul>
+<div class="subsection" id="Server">
 <h4 class="subsection">4.1.1 Server</h4>
 
 <p>This simple server listens on a TCP port, echoing lines back to any
@@ -1324,7 +1260,7 @@ user that connects.  This file can be found in
 
 <p>Up to here, all good.  Perhaps we should look at how to open a socket;
 here&rsquo;s a couple helper that appears often in applications that use
-suspendable ports.  See <a href="http://www.gnu.org/software/guile/manual/guile.html#Non_002dBlocking-I_002fO">Non-Blocking I/O</a> in <cite>Guile
+suspendable ports.  See <a data-manual="guile.info" href="https://www.gnu.org/software/guile/manual/guile.html#Non_002dBlocking-I_002fO">Non-Blocking I/O</a> in <cite>Guile
 Reference Manual</cite>, for full details.
 </p>
 <div class="example">
@@ -1381,7 +1317,8 @@ system in the form of a file descriptor limit.  Use <code>ulimit -n</code>
 to increase this limit on the console, or <code>setrlimit</code> to increase
 it from Guile, within the hard limits imposed by the system.
 </p>
-<a name="Client"></a>
+</div>
+<div class="subsection" id="Client">
 <h4 class="subsection">4.1.2 Client</h4>
 
 <p>The client is similar to the server; see
@@ -1410,22 +1347,23 @@ this:
 <div class="example">
 <pre class="example">$ time ./env guile examples/ping-client.scm 1000 100
 
-real	0m2.333s
-user	0m3.240s
-sys	0m0.796s
+real	0m1.647s
+user	0m2.176s
+sys	0m0.816s
 </pre></div>
 
-<p>That&rsquo;s a throughput of somewhere around 40000 fiber switches per
+<p>That&rsquo;s a throughput of somewhere around 60000 fiber switches per
 second on each side, which is none too shabby.
 </p>
 <hr>
-<a name="Memcached"></a>
+</div>
+</div>
+<div class="section" id="Memcached">
 <div class="header">
 <p>
 Next: <a href="#Web-Server-Backend" accesskey="n" rel="next">Web Server Backend</a>, Previous: <a href="#Ping" accesskey="p" rel="prev">Ping</a>, Up: <a href="#Examples" accesskey="u" rel="up">Examples</a> &nbsp; </p>
 </div>
-<a name="Memcached-1"></a>
-<h3 class="section">4.2 Memcached</h3>
+<span id="Memcached-1"></span><h3 class="section">4.2 Memcached</h3>
 
 <p>Similarly to the echo server, Fibers includes an example memcached
 server and client.  Run the server like this:
@@ -1449,13 +1387,13 @@ second on this 2-core, 2-thread-per-core machine; pretty OK for a
 basic implementation.
 </p>
 <hr>
-<a name="Web-Server-Backend"></a>
+</div>
+<div class="section" id="Web-Server-Backend">
 <div class="header">
 <p>
 Next: <a href="#Concurrent-Web-Server" accesskey="n" rel="next">Concurrent Web Server</a>, Previous: <a href="#Memcached" accesskey="p" rel="prev">Memcached</a>, Up: <a href="#Examples" accesskey="u" rel="up">Examples</a> &nbsp; </p>
 </div>
-<a name="Web-Server-Backend-1"></a>
-<h3 class="section">4.3 Web Server Backend</h3>
+<span id="Web-Server-Backend-1"></span><h3 class="section">4.3 Web Server Backend</h3>
 
 <p>Fibers includes a &ldquo;backend&rdquo; for Guile&rsquo;s built-in web server that
 uses non-blocking fibers to read requests and write responses.  Fibers
@@ -1534,13 +1472,13 @@ sharing to our system, allowing us to naturally take advantage of
 multiple cores on our server.
 </p>
 <hr>
-<a name="Concurrent-Web-Server"></a>
+</div>
+<div class="section" id="Concurrent-Web-Server">
 <div class="header">
 <p>
 Previous: <a href="#Web-Server-Backend" accesskey="p" rel="prev">Web Server Backend</a>, Up: <a href="#Examples" accesskey="u" rel="up">Examples</a> &nbsp; </p>
 </div>
-<a name="Concurrent-Web-Server-1"></a>
-<h3 class="section">4.4 Concurrent Web Server</h3>
+<span id="Concurrent-Web-Server-1"></span><h3 class="section">4.4 Concurrent Web Server</h3>
 
 <p>Guile&rsquo;s web server framework single-threads all web request handling.
 The handler procedure can be passed a number of additional &ldquo;state&rdquo;
@@ -1572,13 +1510,14 @@ slightly better than the web server backend, and unlike the backend it
 scales with the number of cores available.
 </p>
 <hr>
-<a name="Status"></a>
+</div>
+</div>
+<div class="chapter" id="Status">
 <div class="header">
 <p>
-Previous: <a href="#Examples" accesskey="p" rel="prev">Examples</a>, Up: <a href="#Top" accesskey="u" rel="up">Top</a> &nbsp; </p>
+Previous: <a href="#Examples" accesskey="p" rel="prev">Examples</a>, Up: <a href="#Top" accesskey="u" rel="up">Fibers</a> &nbsp; </p>
 </div>
-<a name="Project-status"></a>
-<h2 class="chapter">5 Project status</h2>
+<span id="Project-status"></span><h2 class="chapter">5 Project status</h2>
 
 <p>Fibers is feature-complete and ready to go!  It&rsquo;s early days but
 things are solid enough to say without embarrassment or misgiving that
@@ -1587,15 +1526,16 @@ directly into your project, fork it, improve it: what happens now is
 up to you.  Happy hacking and godspeed!
 </p>
 
+</div>
+</div>
 <div class="footnote">
 <hr>
 <h4 class="footnotes-heading">Footnotes</h4>
 
-<h3><a name="FOOT1" href="#DOCF1">(1)</a></h3>
+<h5><a id="FOOT1" href="#DOCF1">(1)</a></h5>
 <p>CML uses the term
 <em>event</em>, but we find this to be a confusing name.</p>
-<h3><a name="FOOT2" href="#DOCF2">(2)</a></h3>
+<h5><a id="FOOT2" href="#DOCF2">(2)</a></h5>
 <p>In CML,
 <em>synchronized</em>.</p>
 </div>
-<hr>
