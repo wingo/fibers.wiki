@@ -1,7 +1,6 @@
+<h1 class="settitle">Fibers</h1>
+
 <div class="top" id="Top">
-<span id="Fibers"></span><h1 class="top">Fibers</h1>
-
-
 <p>This manual is for Fibers (version 1.1.0, updated
 31 January 2022)
 </p>
