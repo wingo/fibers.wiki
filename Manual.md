@@ -1,14 +1,4 @@
-<h1 class="settitle" align="center">Fibers</h1>
-
-
-
-
-
 <div class="top" id="Top">
-<div class="header">
-<p>
-Next: <a href="#Introduction" accesskey="n" rel="next">Introduction</a> &nbsp; </p>
-</div>
 <span id="Fibers"></span><h1 class="top">Fibers</h1>
 
 
