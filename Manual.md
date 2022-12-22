@@ -2,10 +2,12 @@
 <span id="Fibers"></span><h1 class="top">Fibers</h1>
 
 
-<p>This manual is for Fibers (version 1.1.1, updated
-3 June 2022)
+<p>This manual is for Fibers (version 1.2.0, updated
+22 December 2022)
 </p>
-<p>Copyright 2016-2022 Andy Wingo
+<p>Copyright 2016 Andy Wingo<br/>
+Copyright 2021 Maxime Devos<br/>
+Copyright 2022 Aleix Conchillo Flaqué
 </p>
 <blockquote>
 <p>Permission is granted to copy, distribute and/or modify this document
@@ -58,14 +60,17 @@ spending some time on history to see how we got here.
 Node.js run-time for JavaScript.  The basic observation in the
 callback approach to concurrency is that the efficient way to handle
 tens of thousands of connections at once is with low-level operating
-system facilities like <code>poll</code> or <code>epoll</code>.  You add all of
-the file descriptors that you are interested in to a &ldquo;poll set&rdquo; and
-then ask the operating system which ones are readable or writable, as
-appropriate.  Once the operating system says &ldquo;yes, file descriptor
-7145 is readable&rdquo;, you can do something with that socket; but what?
-With callbacks, the answer is &ldquo;call a user-supplied closure&rdquo;: a
-callback, representing the continuation of the computation on that
-socket.
+system facilities like <code>poll</code>, <code>epoll</code> or <code>kqueue</code>.  By
+default, Fibers will try to use the native events system facility
+implementation (e.g. <code>epoll</code> on Linux systems) but
+<code>libevent</code> is also supported for portability reasons.  You add
+all of the file descriptors that you are interested in to a &ldquo;poll
+set&rdquo; and then ask the operating system which ones are readable or
+writable, as appropriate.  Once the operating system says &ldquo;yes, file
+descriptor 7145 is readable&rdquo;, you can do something with that socket;
+but what?  With callbacks, the answer is &ldquo;call a user-supplied
+closure&rdquo;: a callback, representing the continuation of the
+computation on that socket.
 </p>
 <p>Building a network service with a callback-oriented concurrency system
 means breaking the program into little chunks that can run without
@@ -294,7 +299,7 @@ input or output can proceed.
 current thread.  The scheduler will arrange to re-start the fiber when
 the port or channel becomes readable or writable, as appropriate.  For
 ports, the scheduler adds the file descriptor associated with the port
-to an <code>epoll</code> set.  In either case, the scheduler remembers which
+as a pending event.  In either case, the scheduler remembers which
 fibers are waiting and for what, so that the user can inspect the
 state of their system.
 </p>
@@ -447,8 +452,9 @@ of operations for channels and timers, and an internals interface.
 <li><a href="#Channels" accesskey="3">Channels</a></li>
 <li><a href="#Timers" accesskey="4">Timers</a></li>
 <li><a href="#Conditions" accesskey="5">Conditions</a></li>
-<li><a href="#REPL-Commands" accesskey="6">REPL Commands</a></li>
-<li><a href="#Schedulers-and-Tasks" accesskey="7">Schedulers and Tasks</a></li>
+<li><a href="#Port-Readiness" accesskey="6">Port Readiness</a></li>
+<li><a href="#REPL-Commands" accesskey="7">REPL Commands</a></li>
+<li><a href="#Schedulers-and-Tasks" accesskey="8">Schedulers and Tasks</a></li>
 </ul>
 <hr>
 <div class="section" id="Using-Fibers">
@@ -715,7 +721,7 @@ elapsed.
 <div class="section" id="Conditions">
 <div class="header">
 <p>
-Next: <a href="#REPL-Commands" accesskey="n" rel="next">REPL Commands</a>, Previous: <a href="#Timers" accesskey="p" rel="prev">Timers</a>, Up: <a href="#Reference" accesskey="u" rel="up">API reference</a> &nbsp; </p>
+Next: <a href="#Port-Readiness" accesskey="n" rel="next">Port Readiness</a>, Previous: <a href="#Timers" accesskey="p" rel="prev">Timers</a>, Up: <a href="#Reference" accesskey="u" rel="up">API reference</a> &nbsp; </p>
 </div>
 <span id="Conditions-1"></span><h3 class="section">2.5 Conditions</h3>
 
@@ -761,12 +767,42 @@ cvar))</code>.
 
 <hr>
 </div>
+<div class="section" id="Port-Readiness">
+<div class="header">
+<p>
+Next: <a href="#REPL-Commands" accesskey="n" rel="next">REPL Commands</a>, Previous: <a href="#Conditions" accesskey="p" rel="prev">Conditions</a>, Up: <a href="#Reference" accesskey="u" rel="up">API reference</a> &nbsp; </p>
+</div>
+<span id="Port-Readiness-1"></span><h3 class="section">2.6 Port Readiness</h3>
+
+<p>These two operations can be used on file ports to wait until
+they are readable or writable.  Spurious wake-ups are possible.
+This is complementary to Guile&rsquo;s suspendable ports.
+</p>
+<div class="example">
+<pre class="example">(use-modules (fibers io-wakeup))
+</pre></div>
+
+<dl class="def">
+<dt id="index-wait_002duntil_002dport_002dreadable_002doperation"><span class="category">Function: </span><span><strong>wait-until-port-readable-operation</strong> <em>port</em><a href='#index-wait_002duntil_002dport_002dreadable_002doperation' class='copiable-anchor'> &para;</a></span></dt>
+<dd><p>Make an operation that will succeed with no values when the input
+port <var>port</var> becomes readable.  For passive sockets, this operation
+succeeds when a connection becomes available.
+</p></dd></dl>
+
+<dl class="def">
+<dt id="index-wait_002duntil_002dport_002dwritable_002doperation"><span class="category">Function: </span><span><strong>wait-until-port-writable-operation</strong> <em>port</em><a href='#index-wait_002duntil_002dport_002dwritable_002doperation' class='copiable-anchor'> &para;</a></span></dt>
+<dd><p>Make an operation that will succeed with no values when the output
+port <var>port</var> becomes writable.
+</p></dd></dl>
+
+<hr>
+</div>
 <div class="section" id="REPL-Commands">
 <div class="header">
 <p>
-Next: <a href="#Schedulers-and-Tasks" accesskey="n" rel="next">Schedulers and Tasks</a>, Previous: <a href="#Conditions" accesskey="p" rel="prev">Conditions</a>, Up: <a href="#Reference" accesskey="u" rel="up">API reference</a> &nbsp; </p>
+Next: <a href="#Schedulers-and-Tasks" accesskey="n" rel="next">Schedulers and Tasks</a>, Previous: <a href="#Port-Readiness" accesskey="p" rel="prev">Port Readiness</a>, Up: <a href="#Reference" accesskey="u" rel="up">API reference</a> &nbsp; </p>
 </div>
-<span id="REPL-Commands-1"></span><h3 class="section">2.6 REPL Commands</h3>
+<span id="REPL-Commands-1"></span><h3 class="section">2.7 REPL Commands</h3>
 
 <p>Fibers implements some basic extensions to the Guile command-line
 interface (its Read-Eval-Print Loop, or the REPL).  Prefix these
@@ -803,7 +839,7 @@ fiber will be spawned on the given scheduler.
 <p>
 Previous: <a href="#REPL-Commands" accesskey="p" rel="prev">REPL Commands</a>, Up: <a href="#Reference" accesskey="u" rel="up">API reference</a> &nbsp; </p>
 </div>
-<span id="Schedulers-and-Tasks-1"></span><h3 class="section">2.7 Schedulers and Tasks</h3>
+<span id="Schedulers-and-Tasks-1"></span><h3 class="section">2.8 Schedulers and Tasks</h3>
 
 <p>Internally, fibers are built on top of schedulers and tasks.
 </p>
@@ -831,10 +867,11 @@ popping off an item from the remote scheduler&rsquo;s &ldquo;current&rdquo; run-
 </p>
 <p>There are two additional sources of tasks for a scheduler: file
 descriptor events and timers.  When gathering tasks to schedule for
-the next turn, a scheduler will call <code>epoll</code> to be notified of
-activity on file descriptors of interest.  If there are no pending
-tasks on the next run-queue, the call to <code>epoll</code> will sleep until
-the scheduler is woken up, or until a timer expires.
+the next turn, a scheduler will call the native events system faciliy
+implementation to be notified of activity on file descriptors of
+interest.  If there are no pending tasks on the next run-queue, the
+call to the events system facility will sleep until the scheduler is
+woken up, or until a timer expires.
 </p>
 <p>The capability that allows fibers to be built on schedulers is that
 tasks can suspend.  Suspending a task calls a user-supplied
@@ -1489,9 +1526,9 @@ be able to not only the input and output running concurrently, but
 also handlers too.
 </p>
 <p>For this reason, Fibers includes a simple standalone web server that
-uses Guile&rsquo;s Guile&rsquo;s HTTP facilities, but not its web server
-framework.  To run a standalone web server, use the <code>(fibers web
-server)</code> module:
+uses Guile&rsquo;s HTTP facilities, but not its web server framework.  To
+run a standalone web server, use the <code>(fibers web server)</code>
+module:
 </p>
 <div class="example">
 <pre class="example">(use-modules (fibers web server))
