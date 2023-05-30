@@ -2,12 +2,12 @@
 <span id="Fibers"></span><h1 class="top">Fibers</h1>
 
 
-<p>This manual is for Fibers (version 1.2.0, updated
-22 December 2022)
+<p>This manual is for Fibers (version 1.3.0, updated
+29 May 2023)
 </p>
 <p>Copyright 2016 Andy Wingo<br/>
 Copyright 2021 Maxime Devos<br/>
-Copyright 2022 Aleix Conchillo Flaqué
+Copyright 2022,2023 Aleix Conchillo Flaqué
 </p>
 <blockquote>
 <p>Permission is granted to copy, distribute and/or modify this document
