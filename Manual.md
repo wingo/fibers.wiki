@@ -2,8 +2,8 @@
 <span id="Fibers"></span><h1 class="top">Fibers</h1>
 
 
-<p>This manual is for Fibers (version 1.3.0, updated
-29 May 2023)
+<p>This manual is for Fibers (version 1.3.1, updated
+30 May 2023)
 </p>
 <p>Copyright 2016 Andy Wingo<br/>
 Copyright 2021 Maxime Devos<br/>
